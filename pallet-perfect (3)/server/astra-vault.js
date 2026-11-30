@@ -4,8 +4,9 @@ import { pause, RequestError } from './astra-access.js';
 const recordName = 'palletizer-astra/sos/v1';
 
 export function vaultReady() {
-  return /^https:\/\//.test(process.env.ASTRA_STORE_URL || '') &&
-    Boolean(process.env.ASTRA_STORE_TOKEN && key().length === 32);
+  const attachedStore = process.env.BLOB_READ_WRITE_TOKEN ||
+    (process.env.BLOB_STORE_ID && (process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL));
+  return Boolean(attachedStore && key().length === 32);
 }
 
 function key() {
@@ -29,20 +30,17 @@ function open(path, envelope) {
   return JSON.parse(plaintext.toString('utf8'));
 }
 
-async function storage(method, extra = {}) {
-  if (!vaultReady()) throw new RequestError(503, 'SOS_SETUP_REQUIRED', 'The Astra private connection store needs to be connected in Vercel.');
-  return fetch(process.env.ASTRA_STORE_URL, {
-    method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(8000), ...extra,
-    headers: {...extra.headers, 'OAI-Sites-Authorization': 'Bearer ' + process.env.ASTRA_STORE_TOKEN},
-  });
+async function blobSdk() {
+  if (!vaultReady()) throw new RequestError(503, 'SOS_SETUP_REQUIRED', 'Connect the private Astra Blob store in Vercel.');
+  return import('@vercel/blob');
 }
 
 async function read() {
-  const result = await storage('GET');
-  if (result.status === 404) return {value: {}, etag: null};
-  const etag = result.headers.get('etag');
-  if (!result.ok || !etag) throw new RequestError(503, 'SOS_STORE_UNAVAILABLE', 'Astra could not reach its private connection store.');
-  return {value: open(recordName, await result.text()), etag};
+  const {get} = await blobSdk();
+  const result = await get(recordName, {access: 'private', useCache: false, abortSignal: AbortSignal.timeout(8000)});
+  if (!result) return {value: {}, etag: null};
+  if (result.statusCode !== 200 || !result.blob?.etag) throw new RequestError(503, 'SOS_STORE_UNAVAILABLE', 'Astra could not read its private connection store.');
+  return {value: open(recordName, await new Response(result.stream).text()), etag: result.blob.etag};
 }
 
 export async function connection() {
@@ -52,16 +50,23 @@ export async function connection() {
 // The edit callback is synchronous and may be rerun after a compare-and-swap conflict.
 // It must not perform external actions, especially an exchange of rotating tokens.
 export async function editRecord(name, edit) {
+  const {put, BlobPreconditionFailedError} = await blobSdk();
   for (let attempt = 0; attempt < 7; attempt++) {
     const {value, etag} = await read();
     const current = value[name] || {}, edited = edit(current);
     if (edited === current) return current;
-    const result = await storage('PUT', {
-      headers: {'Content-Type': 'application/octet-stream', ...(etag ? {'If-Match': etag} : {'If-None-Match': '*'})},
-      body: seal(recordName, {...value, [name]: edited}),
-    });
-    if (result.ok) return edited;
-    if (result.status !== 412) throw new RequestError(503, 'SOS_STORE_UNAVAILABLE', 'Astra could not save its private connection. Try again.');
+    try {
+      await put(recordName, seal(recordName, {...value, [name]: edited}), {
+        access: 'private', addRandomSuffix: false, contentType: 'application/octet-stream',
+        allowOverwrite: Boolean(etag), ...(etag ? {ifMatch: etag} : {}), abortSignal: AbortSignal.timeout(8000),
+      });
+      return edited;
+    } catch (error) {
+      // A create racing another writer can raise a generic "already exists" error.
+      // Check strongly consistent storage in that case instead of assuming the write failed.
+      const collision = error instanceof BlobPreconditionFailedError || (!etag && Boolean((await read()).etag));
+      if (!collision) throw new RequestError(503, 'SOS_STORE_UNAVAILABLE', 'Astra could not save its private connection. Try again.');
+    }
     await pause(25 + Math.random() * (attempt + 1) * 45);
   }
   throw new RequestError(503, 'SOS_BUSY', 'Another lookup is using the connection. Try again in a moment.');

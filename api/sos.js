@@ -1,6 +1,6 @@
-import { requireStaff, RequestError } from '../server/astra-access.js';
-import { beginConsent, finishConsent, registerApp, returnPath, status } from '../server/astra-sos-auth.js';
-import { lookupOrders } from '../server/astra-orders.js';
+import { requireStaff, RequestError } from '../pallet-perfect (3)/server/astra-access.js';
+import { beginConsent, finishConsent, registerApp, returnPath, status } from '../pallet-perfect (3)/server/astra-sos-auth.js';
+import { lookupOrders } from '../pallet-perfect (3)/server/astra-orders.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
