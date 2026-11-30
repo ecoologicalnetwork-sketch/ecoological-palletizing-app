@@ -6,6 +6,9 @@ import {defineConfig, loadEnv} from 'vite';
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   return {
+    build: {
+      rollupOptions: {input: {palletizer: path.resolve(__dirname, 'index.html'), astra: path.resolve(__dirname, 'astra/index.html')}},
+    },
     plugins: [react(), tailwindcss()],
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
@@ -22,3 +25,4 @@ export default defineConfig(({mode}) => {
     },
   };
 });
+
