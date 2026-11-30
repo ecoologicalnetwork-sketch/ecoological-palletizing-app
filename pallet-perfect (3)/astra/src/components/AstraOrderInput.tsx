@@ -65,7 +65,7 @@ export function AstraOrderInput({ boxLibrary, initial, onNext, packingMode, onPa
   const openOrder = (order: SosOrder) => {
     setReference({ id: order.id, number: order.number, customer: order.customer, customerPO: order.customerPO, closed: order.closed, archived: order.archived });
     setRows(order.lines.map(line => ({
-      key: newKey(), sourceSku: line.sku, name: line.name, sku: findSku(line.sku),
+      key: newKey(), sourceSku: line.sku, name: line.name, sku: findSku(line.sku || line.name),
       qty: unitEach(line.uom) && Number.isSafeInteger(line.remaining) ? String(line.remaining) : '',
       include: line.kind !== 'nonshipping' && line.remaining > 0, source: line,
     })));
