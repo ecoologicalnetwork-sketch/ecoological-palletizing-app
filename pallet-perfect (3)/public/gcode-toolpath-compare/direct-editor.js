@@ -9,20 +9,54 @@
       <div id="sectionChoices" class="directActions"><span id="sectionSummary">Select a section to straighten or curve.</span><button id="openStraight" disabled>Straighten</button><button id="openCurve" disabled>Curve</button><button id="openFree" disabled>Free Warp</button><button id="clearPins" disabled>Clear selection</button></div>
       <section id="operationPanel" class="operationPanel" hidden aria-label="Selected section operation"><div class="operationHeading"><strong id="operationTitle"></strong><button id="closeOperation">Back to selection</button></div><p id="operationHelp" class="editHelp"></p><fieldset id="operationAxisGroup"><legend>Axes to change</legend><div id="operationAxes" class="operationAxes"></div></fieldset><div id="freeOptions" hidden><label>Section movement <select id="freeMovement"><option value="warp">Warp · fixed ends</option><option value="shift">Shift · all selected points</option></select></label><p class="editHelp">Drag a selected point using the movement axes below. Warp tapers to the fixed ends; Shift moves the whole selection equally. Points outside the selection stay fixed.</p></div><div id="curveOptions" hidden><label>Curve apex point <input id="curveApex" type="number" min="1" step="1" placeholder="Automatic"></label><p class="editHelp">Leave blank to use the selected inside point, or choose an apex automatically. Endpoints and apex stay fixed.</p></div><label id="autoCurvePointsRow"><input id="autoCurvePoints" type="checkbox" checked> Automatically add curve points</label><label id="blendBeyondRow"><input id="blendBeyond" type="checkbox"> Blend beyond selection (both ends)</label><div id="blendSettings" hidden><label>Blend reach per end <output id="blendReachLabel">0.050″</output><input id="blendReach" type="range" min="0" max="0.333" step="0.001" value="0.050"></label><label>Blend strength <output id="blendStrengthLabel">100%</output><input id="blendStrength" type="range" min="0" max="100" step="1" value="100"></label><p class="editHelp">Reach is distance along the original path. The far boundary stays fixed. Stops at section or motion changes. Strength 100% gives the fullest tangent blend; lower values keep more of the original path.</p></div><div class="directActions"><button id="previewStraight">Preview straightening</button><button id="previewCurve">Preview curve</button><button id="applyEdit" class="primary" disabled>Apply preview</button><button id="cancelEdit" disabled>Cancel preview</button></div></section>
       <div id="manualSettings" class="directSettings"><span>Move axes</span><span id="axisLocks"></span><label class="dragMode">Direction <select id="dragDirection"><option value="perpendicular">Perpendicular to cutter</option><option value="parallel">Parallel to cutter</option><option value="isolated" selected>Isolated movements</option></select></label><label id="dragScopeRow" hidden>Move <select id="dragScope"><option value="point">Only this point</option><option value="section">Smooth selected section</option></select></label></div>
-      <div class="viewSettings"><span class="viewTools"><button id="editView3d">3D</button><button id="editViewXY">XY</button><button id="editViewXZ">XZ</button><button id="editViewYZ">YZ</button><button id="editFit">Fit all</button><button id="centerSelected" disabled>Center selected</button></span><label class="zoomControl" for="zoomSlider">Zoom <input id="zoomSlider" type="range" min="0" max="1000" step="1" aria-label="Viewer zoom"><output id="zoomReadout" for="zoomSlider">1×</output></label><label class="cutterToggle"><input id="editShowCutter" type="checkbox" checked>Show cutter</label></div>
+      <div class="viewSettings"><span class="viewTools"><button id="editView3d">3D</button><button id="editViewXY">XY</button><button id="editViewXZ">XZ</button><button id="editViewYZ">YZ</button><button id="editFit">Fit all</button><button id="centerSelected" title="Center the selected point or the middle of the selected path" disabled>Focus</button><button id="highlightPass" aria-pressed="false" title="Highlight the pass at the selected point, or Shift-select its exact limits" disabled>Highlight This Pass</button></span><label class="zoomControl" for="zoomSlider">Zoom <input id="zoomSlider" type="range" min="0" max="1000" step="1" aria-label="Viewer zoom"><output id="zoomReadout" for="zoomSlider">1×</output></label><label class="cutterToggle"><input id="editShowCutter" type="checkbox" checked>Show cutter</label></div>
       <details id="moreTools" class="extraTools"><summary>More point and file tools</summary><div class="directActions"><button id="pickStart">Pick start</button><button id="pickEnd">Pick end</button><button id="deleteSelected" disabled>Delete selected point</button><button id="deleteInterior" disabled>Delete section interior</button><label>Position % <input id="insertPercent" type="number" min="0.001" max="99.999" step="any" value="50" aria-label="New point position percent"></label><button id="insertAfter" disabled>Add point after selected</button><label class="fileBtn">Import saved edit plan<input id="importPlan" type="file" accept=".json"></label><button id="copyToB">Reset edited A</button></div></details>
       <div class="pinSummary"><span id="startPinText">Start: not pinned</span><span id="endPinText">End: not pinned</span><span id="editCount">No draft edits</span></div>
       <div id="editStatus" class="editStatus" role="status" aria-live="polite"></div>`;
     const tools=document.createElement('nav');tools.className='pathTools';tools.setAttribute('aria-label','Point tools');tools.innerHTML=`<button id="moveMode" class="active" aria-pressed="true" title="Select and move points">Move</button><button id="addPointMode" aria-pressed="false" title="Click anywhere on an A segment to add an editable point">+ Add</button><button id="deletePointMode" aria-pressed="false" title="Click an A point to delete it">− Delete</button>`;stage.append(tools);
     wrap.prepend(bar);
     const lock=document.createElement('button');lock.id='lockIn';lock.className='lockInCorner';lock.textContent='Lock In';lock.title='Make these edits the new Program A';lock.disabled=true;stage.append(lock);
-    const orb=document.createElement('canvas');orb.id='navigationOrb';orb.width=320;orb.height=320;orb.tabIndex=0;orb.setAttribute('role','application');orb.setAttribute('aria-label','XYZ navigation orb. Drag to rotate the part; arrow keys rotate; Home resets the view.');stage.append(orb);
+    const orb=document.createElement('canvas');orb.id='navigationOrb';orb.width=320;orb.height=320;orb.tabIndex=0;orb.setAttribute('role','application');orb.title='Drag the center to orbit. Turn the outer ring to spin in the current plane.';
+    orb.setAttribute('aria-label',orb.title+' Arrow keys orbit, Shift plus Left or Right spins, Home resets.');stage.append(orb);
     let orbDrag=null;
-    orb.addEventListener('pointerdown',e=>{if(e.button!==0||gesture)return;e.preventDefault();orb.focus();orbDrag={id:e.pointerId,x:e.clientX,y:e.clientY};orb.setPointerCapture(e.pointerId);});
-    orb.addEventListener('pointermove',e=>{if(!orbDrag||e.pointerId!==orbDrag.id)return;const dx=e.clientX-orbDrag.x,dy=e.clientY-orbDrag.y;orbDrag.x=e.clientX;orbDrag.y=e.clientY;api.rotateView(dx,dy);});
-    function stopOrb(){orbDrag=null;}for(const event of ['pointerup','pointercancel','lostpointercapture'])orb.addEventListener(event,stopOrb);window.addEventListener('blur',stopOrb);
-    orb.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(e.key))return;e.preventDefault();e.stopPropagation();if(e.key==='Home')api.home();else api.rotateView(e.key==='ArrowRight'?12:e.key==='ArrowLeft'?-12:0,e.key==='ArrowDown'?12:e.key==='ArrowUp'?-12:0);});
-    function syncOrbit(){const c=orb.getContext('2d');c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,160,160);c.fillStyle='#fffffff0';c.strokeStyle='#cbd5e1';c.lineWidth=1;c.beginPath();c.arc(80,76,67,0,Math.PI*2);c.fill();c.stroke();c.font='bold 12px system-ui';c.textAlign='center';c.textBaseline='middle';const ends=[];for(const [axis,color]of [['x','#dc2626'],['y','#15803d'],['z','#2563eb']])for(const sign of [-1,1]){const q=api.orient({x:axis==='x'?sign:0,y:axis==='y'?sign:0,z:axis==='z'?sign:0});ends.push({axis,color,sign,...q});}ends.sort((a,b)=>b.z-a.z);for(const q of ends){const x=80+q.x*48,y=76-q.y*48;c.globalAlpha=q.z>.05?.55:1;c.strokeStyle=q.color;c.lineWidth=q.sign>0?2.5:1.5;c.setLineDash(q.sign<0?[3,3]:[]);c.beginPath();c.moveTo(80,76);c.lineTo(x,y);c.stroke();c.setLineDash([]);c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.fillStyle=q.sign>0?q.color:'#fff';c.fill();c.stroke();c.fillStyle=q.sign>0?'#fff':q.color;c.fillText((q.sign>0?'+':'−')+q.axis.toUpperCase(),x,y);}c.globalAlpha=1;c.fillStyle='#475569';c.font='11px system-ui';c.fillText('Drag to rotate',80,149);}
+    function orbPosition(e){
+      const r=orb.getBoundingClientRect();
+      const x=(e.clientX-r.left)*160/r.width-80, y=(e.clientY-r.top)*160/r.height-76;
+      return {radius:Math.hypot(x,y),angle:Math.atan2(y,x)};
+    }
+    orb.addEventListener('pointerdown',e=>{
+      if(e.button!==0||gesture||orbDrag)return;
+      const p=orbPosition(e);if(p.radius>77)return;
+      e.preventDefault();orb.focus();orb.setPointerCapture(e.pointerId);
+      orbDrag={id:e.pointerId,x:e.clientX,y:e.clientY,spin:p.radius>=61,angle:p.angle};
+    });
+    orb.addEventListener('pointermove',e=>{
+      if(!orbDrag||e.pointerId!==orbDrag.id)return;
+      if(orbDrag.spin){
+        const p=orbPosition(e);
+        if(p.radius>=12&&orbDrag.angle!==null){
+          const delta=p.angle-orbDrag.angle;
+          api.spinView(Math.atan2(Math.sin(delta),Math.cos(delta)));
+        }
+        orbDrag.angle=p.radius>=12?p.angle:null;
+      }else api.rotateView(e.clientX-orbDrag.x,e.clientY-orbDrag.y);
+      orbDrag.x=e.clientX;orbDrag.y=e.clientY;
+    });
+    function stopOrb(e){if(!orbDrag||e.pointerId===undefined||orbDrag.id===e.pointerId)orbDrag=null}
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])orb.addEventListener(type,stopOrb);
+    window.addEventListener('blur',stopOrb);
+    orb.addEventListener('keydown',e=>{
+      if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(e.key))return;
+      e.preventDefault();e.stopPropagation();
+      if(e.key==='Home')api.home();
+      else if(e.shiftKey && ['ArrowLeft','ArrowRight'].includes(e.key))api.spinView((e.key==='ArrowRight'?1:-1)*Math.PI/36);
+      else api.rotateView(e.key==='ArrowRight'?12:e.key==='ArrowLeft'?-12:0,e.key==='ArrowDown'?12:e.key==='ArrowUp'?-12:0);
+    });
+    function syncOrbit(){const c=orb.getContext('2d');c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,160,160);c.fillStyle='#fffffff0';c.strokeStyle='#cbd5e1';c.lineWidth=1;c.beginPath();c.arc(80,76,75,0,Math.PI*2);c.fill();c.stroke();
+      c.beginPath();c.arc(80,76,68,0,Math.PI*2);c.lineWidth=12;c.strokeStyle='#d1e8e5';c.stroke();
+      c.strokeStyle='#327970';c.lineWidth=1.5;
+      for(let i=0;i<12;i++){const a=i*Math.PI/6;c.beginPath();c.moveTo(80+66*Math.cos(a),76+66*Math.sin(a));c.lineTo(80+71*Math.cos(a),76+71*Math.sin(a));c.stroke();}
+      c.font='bold 12px system-ui';c.textAlign='center';c.textBaseline='middle';const ends=[];for(const [axis,color]of [['x','#dc2626'],['y','#15803d'],['z','#2563eb']])for(const sign of [-1,1]){const q=api.orient({x:axis==='x'?sign:0,y:axis==='y'?sign:0,z:axis==='z'?sign:0});ends.push({axis,color,sign,...q});}ends.sort((a,b)=>b.z-a.z);for(const q of ends){const x=80+q.x*48,y=76-q.y*48;c.globalAlpha=q.z>.05?.55:1;c.strokeStyle=q.color;c.lineWidth=q.sign>0?2.5:1.5;c.setLineDash(q.sign<0?[3,3]:[]);c.beginPath();c.moveTo(80,76);c.lineTo(x,y);c.stroke();c.setLineDash([]);c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.fillStyle=q.sign>0?q.color:'#fff';c.fill();c.stroke();c.fillStyle=q.sign>0?'#fff':q.color;c.fillText((q.sign>0?'+':'−')+q.axis.toUpperCase(),x,y);}c.globalAlpha=1;c.fillStyle='#475569';c.font='11px system-ui';c.fillText('Center: orbit · Ring: spin',80,155);}
     const badge=document.createElement('div');badge.id='selectionBadge';badge.className='selectionBadge';badge.hidden=true;stage.append(badge);
     const panel=document.createElement('section');panel.className='editPanel';panel.setAttribute('aria-label','Precision and edit review');
     panel.innerHTML=`<p id="programLimitations" class="editHelp"></p>
@@ -32,7 +66,7 @@
       <details><summary>Give ChatGPT an exact editing request</summary><p class="editHelp">Uses your pinned range, selected point, source lines, axis locks and draft edits. Nothing is sent automatically.</p><div class="editIntent"><label for="editIntent">What should change?</label><textarea id="editIntent" placeholder="Describe the change you want."></textarea></div><div class="editActions"><button id="makeRequest">Prepare request</button><button id="copyRequest" disabled>Copy request</button><button id="downloadPlan">Download edit plan</button></div><textarea id="requestText" aria-label="ChatGPT editing request" readonly></textarea></details>
       <p class="editHelp">Download edited program saves the purple A version as G-code. Lock In replaces Program A with the edited version in this session. Download saves a file to your computer. Arrow keys move the selected point 0.005 inch along its guide; Ctrl-Z is disabled. Use the Undo button if needed. Use Delete selected point (or the Delete key), or delete a section’s interior while retaining its endpoints. Right-click a segment to insert at the clicked location, or use Add point after selected with Position % (50% is halfway). New XYZ and B/C values are weighted between the neighbors, independent of axis locks. Added points can be edited and downloaded with the purple A program. Clicks within 12 screen pixels snap to an existing point.</p>`;
     wrap.after(panel);
-    let selected=0,base=[],undo=[],redo=[],pending=null,mode='move',startPin=null,endPin=null,gesture=null,projection=null,activeOperation=null,hoverSegment=null;
+    let highlight=false, selected=0,base=[],undo=[],redo=[],pending=null,mode='move',startPin=null,endPin=null,gesture=null,projection=null,activeOperation=null,hoverSegment=null;
     const clone=pts=>pts.map(p=>({...p})),fmt=n=>Number.isFinite(n)?String(Number(n.toFixed(6))):'—',program=()=>api.getB();
     const axes=()=>CncEdit.AXES.filter(a=>$('unlock_'+a)?.checked),editableAxes=()=>['x','y','z','b','c',...['a','u','v','w'].filter(a=>program().axesUsed.has(a.toUpperCase()))];
     const section=()=>startPin!==null&&endPin!==null?[Math.min(startPin,endPin),Math.max(startPin,endPin)]:null;
@@ -60,13 +94,15 @@
         check.onchange=()=>{$('dragDirection').value='isolated';isolatedAxes=axes();cancel();say('Isolated movements: selected axes updated.');};input.oninput=()=>cancel(false);
       }
     }
-    function reset(){hidePointMenu();gesture=null;base=clone(program().pts);undo=[];redo=[];pending=null;selected=0;startPin=endPin=null;mode='move';activeOperation=null;hoverSegment=null;projection=null;api.clearAnchor();$('rangeStart').value='';$('rangeEnd').value='';axesUI();refresh();say(program().pts.length?'Click a A point and drag along the teal guide.':'Load a program. Load Program A to start editing.');}
+    function reset(){highlight=false;hidePointMenu();gesture=null;base=clone(program().pts);undo=[];redo=[];pending=null;selected=0;startPin=endPin=null;mode='move';activeOperation=null;hoverSegment=null;projection=null;api.clearAnchor();$('rangeStart').value='';$('rangeEnd').value='';axesUI();refresh();say(program().pts.length?'Click a A point and drag along the teal guide.':'Load a program. Load Program A to start editing.');}
     function refresh(){
       const b=program(),p=selected>0?(pending?pending.pts:b.pts)[selected]:null,has=b.pts.length>1;invalidateRequest();
       $('programLimitations').textContent=b.limitations?.length?'This file includes '+b.limitations.join(', ')+'. Review source coordinates within one cutting section; these commands are not fully simulated.':'';
       $('editPoint').value=selected||'';$('editPoint').max=Math.max(1,b.pts.length-1);$('selectedInfo').textContent=p?`A point ${selected} · source line ${p.line}${p.block!==null?' · N'+p.block:''} · ${b.unitLabel}`:'Click a point in the viewer.';
       for(const a of editableAxes())if($('value_'+a)){$('value_'+a).value=p?String(p[a]):'';$('value_'+a).disabled=!p||!$('unlock_'+a).checked;}
-      $('downloadEdited').disabled=!has||!!pending||!!gesture;$('replacePrimary').disabled=$('lockIn').disabled=!has||!!gesture||!(pending||CncEdit.changes(base,program().pts).length);$('copyToB').disabled=api.getA().pts.length<2;for(const id of ['selectPoint','useCurrent','makeRequest','downloadPlan'])$(id).disabled=!has;$('previewPoint').disabled=!p;$('centerSelected').disabled=!p;
+      $('downloadEdited').disabled=!has||!!pending||!!gesture;$('replacePrimary').disabled=$('lockIn').disabled=!has||!!gesture||!(pending||CncEdit.changes(base,program().pts).length);$('copyToB').disabled=api.getA().pts.length<2;for(const id of ['selectPoint','useCurrent','makeRequest','downloadPlan'])$(id).disabled=!has;$('previewPoint').disabled=!p;$('centerSelected').disabled=!p&&!section();
+      $('highlightPass').disabled=!p&&!section();$('highlightPass').setAttribute('aria-pressed',String(highlight));
+      $('highlightPass').classList.toggle('active',highlight);
       for(const id of ['pickStart','pickEnd','moveMode'])$(id).disabled=!has&&api.getA().pts.length<2;
       $('deleteSelected').disabled=!canDelete(selected)||!!pending||!!gesture;$('deleteInterior').disabled=!section()||Math.abs(endPin-startPin)<2||!!pending||!!gesture;$('insertAfter').disabled=!canInsert(selected+1)||!!pending||!!gesture;
       $('addPointMode').disabled=$('deletePointMode').disabled=!has||!!pending||!!gesture;
@@ -92,7 +128,16 @@
     function preview(pts,description,kind,mapping){const rows=CncEdit.changes(program().pts,pts);if(!rows.length){cancel();say('These coordinates are already aligned.');return;}pending={pts,description,kind,mapping};refresh();api.draw();say(`${description}: ${rows.length} point(s) in teal. Apply to keep, or cancel.`);}
     function apply(){if(!pending)return;activeOperation=null;undo.push(clone(program().pts));redo=[];const next=pending;pending=null;api.setPoints(next.pts);if(next.mapping){startPin=next.mapping.start;endPin=next.mapping.end;selected=startPin;$('rangeStart').value=startPin;$('rangeEnd').value=endPin;}if(selected)api.anchor(selected);refresh();api.draw();api.readouts();say(next.description+' applied. Undo restores the previous shape.');}
     function history(from,to,label){activeOperation=null;cancelGesture();if(!from.length)return;pending=null;to.push(clone(program().pts));const restored=from.pop();if(restored.length!==program().pts.length){startPin=endPin=null;$('rangeStart').value=$('rangeEnd').value='';}api.setPoints(restored);selected=Math.min(selected,restored.length-1);if(selected)api.anchor(selected);refresh();api.draw();api.readouts();say(label);}
-    $('editUndo').onclick=()=>history(undo,redo,'Edit undone.');$('editRedo').onclick=()=>history(redo,undo,'Edit restored.');$('centerSelected').onclick=()=>{if(selected)api.center(selected);};
+    $('editUndo').onclick=()=>history(undo,redo,'Edit undone.');$('editRedo').onclick=()=>history(redo,undo,'Edit restored.');$('centerSelected').onclick=()=>{
+      const r=section(),pts=program().pts;
+      if(r || selected)api.center(r?CncNav.midpoint(pts,...r):pts[selected]);
+    };
+    $('highlightPass').onclick=()=>{highlight=!highlight;refresh();api.draw();};
+    function passSelection(){
+      if(!highlight||!selected)return null;
+      const span=CncNav.pass(program().pts,selected,section());
+      return span && {span, selected, firstLine:program().pts[span[0]].line, lastLine:program().pts[span[1]].line};
+    }
     $('expandEditor').onclick=()=>{const expanded=wrap.classList.toggle('expandedEditor');document.body.classList.toggle('editingExpanded',expanded);$('expandEditor').textContent=expanded?'Exit expanded view':'Expand editor';api.resize();};
     for(const [id,v]of [['editView3d','3d'],['editViewXY','xy'],['editViewXZ','xz'],['editViewYZ','yz']])$(id).onclick=()=>api.setView(v);$('editFit').onclick=api.fit;
     $('zoomSlider').oninput=()=>{cancelGesture();api.setZoom(.12*Math.pow(1000/.12,Number($('zoomSlider').value)/1000));};
@@ -192,6 +237,7 @@
     document.addEventListener('keydown',e=>{
       if(e.target===orb)return;
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.stopImmediatePropagation();return;}
+      if(e.target===orb)return;
       if(['Delete','Backspace'].includes(e.key)&&selected&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable="true"]')){e.preventDefault();if(!e.repeat)attempt(()=>removePoints([selected]));return;}
       if(e.key==='Escape'){cancelGesture();if(pending)cancel();mode='move';activeOperation=null;hoverSegment=null;refresh();api.draw();return;}
       if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)||e.ctrlKey||e.metaKey||e.altKey||!selected||e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
@@ -213,10 +259,10 @@
       if(pending){ctx.strokeStyle='#0f766e';ctx.lineWidth=3;ctx.setLineDash([7,4]);ctx.beginPath();for(let i=1;i<pending.pts.length;i++){if(pending.pts[i].type==='rapid'&&!api.showRapid())continue;ctx.moveTo(...api.project(pending.pts[i-1],b,W,H));ctx.lineTo(...api.project(pending.pts[i],b,W,H));}ctx.stroke();ctx.setLineDash([]);}
       for(const [i,label,color]of [[startPin,'START','#b45309'],[endPin,'END','#9333ea']])if(i!==null&&pts[i]){const q=api.project(pts[i],b,W,H);ctx.fillStyle='#fff';ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.rect(q[0]-10,q[1]-10,20,20);ctx.fill();ctx.stroke();ctx.font='bold 13px system-ui';ctx.fillStyle=color;ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeText(`${label} E${i}`,q[0]+16,q[1]-16);ctx.fillText(`${label} E${i}`,q[0]+16,q[1]-16);}
       if(selected>0&&pts[selected]){const p=(pending?pending.pts:pts)[selected],q=api.project(p,b,W,H);ctx.strokeStyle='#0f766e';ctx.lineWidth=3;ctx.beginPath();ctx.arc(...q,16,0,Math.PI*2);ctx.stroke();
-        if(![startPin,endPin].includes(selected)||(activeOperation==='free'&&$('freeMovement').value==='shift')){const n=dragVector(p),span=Math.max(1,b.xmax-b.xmin,b.ymax-b.ymin,b.zmax-b.zmin),t=span*.005,r=api.project({x:p.x+n.x*t,y:p.y+n.y*t,z:p.z+n.z*t},b,W,H),dx=r[0]-q[0],dy=r[1]-q[1],len=Math.hypot(dx,dy);if(len>.02){const ux=dx/len,uy=dy/len;ctx.setLineDash([5,4]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q[0]-ux*68,q[1]-uy*68);ctx.lineTo(q[0]+ux*68,q[1]+uy*68);ctx.stroke();ctx.setLineDash([]);for(const s of [-1,1]){const x=q[0]+ux*68*s,y=q[1]+uy*68*s;ctx.beginPath();ctx.moveTo(x-ux*9*s-uy*5,y-uy*9*s+ux*5);ctx.lineTo(x,y);ctx.lineTo(x-ux*9*s+uy*5,y-uy*9*s-ux*5);ctx.stroke();}}}
+        if(![startPin,endPin].includes(selected)||(activeOperation==='free'&&$('freeMovement').value==='shift')){let n;try{n=dragVector(p)}catch{ctx.restore();return}const span=Math.max(1,b.xmax-b.xmin,b.ymax-b.ymin,b.zmax-b.zmin),t=span*.005,r=api.project({x:p.x+n.x*t,y:p.y+n.y*t,z:p.z+n.z*t},b,W,H),dx=r[0]-q[0],dy=r[1]-q[1],len=Math.hypot(dx,dy);if(len>.02){const ux=dx/len,uy=dy/len;ctx.setLineDash([5,4]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q[0]-ux*68,q[1]-uy*68);ctx.lineTo(q[0]+ux*68,q[1]+uy*68);ctx.stroke();ctx.setLineDash([]);for(const s of [-1,1]){const x=q[0]+ux*68*s,y=q[1]+uy*68*s;ctx.beginPath();ctx.moveTo(x-ux*9*s-uy*5,y-uy*9*s+ux*5);ctx.lineTo(x,y);ctx.lineTo(x-ux*9*s+uy*5,y-uy*9*s-ux*5);ctx.stroke();}}}
       }ctx.restore();
     }
-    reset();syncZoom();return {reset,refresh,syncZoom,syncOrbit,overlay,pointerDown,pointerMove,pointerUp,cancelGesture,frozenBounds:()=>gesture?.bounds,hasChanges:()=>!!pending||!!gesture||CncEdit.changes(base,program().pts).length>0};
+    reset();syncZoom();return {reset,refresh,syncZoom,syncOrbit,passSelection,overlay,pointerDown,pointerMove,pointerUp,cancelGesture,frozenBounds:()=>gesture?.bounds,hasChanges:()=>!!pending||!!gesture||CncEdit.changes(base,program().pts).length>0};
   };
 })();
 
