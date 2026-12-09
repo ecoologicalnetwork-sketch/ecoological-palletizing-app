@@ -77,7 +77,8 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
 const $=id=>document.getElementById(id),canvas=$('viewer'),ctx=canvas.getContext('2d');
 const AXES=['X','Y','Z','B','C','A','U','V','W'],DEFAULT_AXES=['X','Y','Z','B','C'];
 let editor=null,cameraFrame=null,primaryReplaced=false;
-let A=emptyProgram(),B=emptyProgram(),E=emptyProgram(),showE=true,view='3d',progress=0,showA=true,showB=true,showRapid=false,showPoints=true,lineWidth=2,scale=1,panX=0,panY=0,tilt=0.92,yaw=-0.72,roll=0,dragging=false,lastX=0,lastY=0,playing=false,playRAF=0,lastPlay=0;
+const HOME_YAW=Math.PI-.72;
+let A=emptyProgram(),B=emptyProgram(),E=emptyProgram(),showE=true,view='3d',progress=0,showA=true,showB=true,showRapid=false,showPoints=true,lineWidth=2,scale=1,panX=0,panY=0,tilt=0.92,yaw=HOME_YAW,roll=0,dragging=false,lastX=0,lastY=0,playing=false,playRAF=0,lastPlay=0;
 function emptyProgram(){return{name:'',pts:[],axesUsed:new Set(),unitLabel:'program units'}}
 function stripComments(line){let out='',depth=0;for(const ch of line){if(ch==='('){depth++;continue}if(ch===')'){depth=Math.max(0,depth-1);continue}if(depth===0){if(ch===';')break;out+=ch}}return out}
 function parseGcode(text){return CncNav.markPositioning(CncIO.parse(text))}
@@ -123,7 +124,7 @@ function setView(v){
     pivot(center,true);
   }
   view=v;roll=0;
-  [yaw,tilt]=v==='xy'?[0,0]:v==='xz'?[0,Math.PI/2]:v==='yz'?[Math.PI/2,Math.PI/2]:[-.72,.92];
+  [yaw,tilt]=v==='xy'?[0,0]:v==='xz'?[0,Math.PI/2]:v==='yz'?[Math.PI/2,Math.PI/2]:[HOME_YAW,.92];
   updateOrientation();draw();
 }
 function rotateView(dx,dy){
@@ -144,7 +145,7 @@ function fitView(){
   }
   draw();
 }
-function home(){view='3d';yaw=-.72;tilt=.92;roll=0;updateOrientation();fitView()}
+function home(){view='3d';yaw=HOME_YAW;tilt=.92;roll=0;updateOrientation();fitView()}
 function updateMeta(){$("clearA").disabled=!A.name;$("clearB").disabled=!B.name;updateStepControls();const fmt=o=>`${Math.max(0,o.pts.length-1).toLocaleString()} motion points${o.name?` · ${o.unitLabel}`:''}`;$('saMeta').textContent=fmt(A);$('sbMeta').textContent=fmt(B);const b=bounds(false),units=A.name&&B.name&&A.unitLabel===B.unitLabel?A.unitLabel:(A.name&&!B.name?A.unitLabel:(!A.name&&B.name?B.unitLabel:'program units'));$('boundsText').textContent=b?`X ${(b.xmax-b.xmin).toFixed(3)} · Y ${(b.ymax-b.ymin).toFixed(3)} · Z ${(b.zmax-b.zmin).toFixed(3)} ${units} span`:'Load one or both programs.'}
 function resize(){const rect=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
 function rot3(p,b){return orient({x:p.x-b.cx,y:p.y-b.cy,z:p.z-b.cz})}
@@ -156,17 +157,29 @@ function floorSide(){
   const normal=orient({x:0,y:0,z:1}).z;
   return Math.abs(normal)<0.015?'edge':normal>0?'above':'below';
 }
-function drawFloor(b,W,H,side){
+let coveringFloor=null;
+function behindFloor(x,y){
+  if(!coveringFloor)return false;
+  let positive=false,negative=false;
+  for(let i=0;i<4;i++){
+    const a=coveringFloor[i],b=coveringFloor[(i+1)%4];
+    const cross=(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+    if(cross>0)positive=true;
+    if(cross<0)negative=true;
+  }
+  return !(positive&&negative);
+}
+function drawFloor(b,W,H,under){
   const span=dataSpan(b), margin=span*.065;
   const left=b.xmin-margin,right=b.xmax+margin,front=b.ymin-margin,back=b.ymax+margin;
   const z=b.zmin-span*.035;
   const xy=(x,y)=>project({x,y,z},b,W,H);
   const line=(a,c)=>{ctx.moveTo(...a);ctx.lineTo(...c)};
-  const under=side==='below';
+  if(under)coveringFloor=[xy(left,front),xy(right,front),xy(right,back),xy(left,back)];
   ctx.save();
   ctx.beginPath();ctx.moveTo(...xy(left,front));ctx.lineTo(...xy(right,front));
   ctx.lineTo(...xy(right,back));ctx.lineTo(...xy(left,back));ctx.closePath();
-  ctx.fillStyle=under?'rgba(196,148,91,.19)':'rgba(100,157,168,.23)';
+  ctx.fillStyle=under?'#d8b584':'#bad3d6';
   ctx.fill();ctx.lineWidth=1.4;ctx.strokeStyle=under?'#a78358':'#6f9298';ctx.stroke();
   const step=span/12;
   ctx.beginPath();ctx.strokeStyle=under?'rgba(130,90,45,.21)':'rgba(65,112,122,.24)';ctx.lineWidth=1;
@@ -269,14 +282,15 @@ function cutterGeometry(point,rings=true){const b=point.b*Math.PI/180,c=point.c*
 const ring=t=>Array.from({length:24},(_,i)=>{const a=i*Math.PI/12;return{x:point.x+axis.x*t+radius*(u.x*Math.cos(a)+v.x*Math.sin(a)),y:point.y+axis.y*t+radius*(u.y*Math.cos(a)+v.y*Math.sin(a)),z:point.z+axis.z*t+radius*(u.z*Math.cos(a)+v.z*Math.sin(a))}});return{tip:rings?ring(0):[],top:rings?ring(length):[],axis,length,radius}}
 function drawCutter(pts,key,b,W,H){if(!$('showCutter').checked||!pts.length)return;const p=pts[currentIndex(pts)],g=cutterGeometry(p),faces=[];
 for(let i=0;i<24;i++)faces.push([g.tip[i],g.tip[(i+1)%24],g.top[(i+1)%24],g.top[i]]);faces.push(g.tip,g.top);
-const depth=face=>face.reduce((sum,p)=>sum+(rot3(p,b).z),0)/face.length;faces.sort((a,b)=>depth(b)-depth(a));ctx.save();ctx.lineWidth=.6;
+const depth=face=>face.reduce((sum,p)=>sum+(rot3(p,b).z),0)/face.length;faces.sort((a,b)=>depth(a)-depth(b));ctx.save();ctx.lineWidth=.6;
 for(const face of faces){const q=face.map(p=>project(p,b,W,H));ctx.beginPath();ctx.moveTo(...q[0]);for(const xy of q.slice(1))ctx.lineTo(...xy);ctx.closePath();const nx=face[0].x-p.x,ny=face[0].y-p.y,nz=face[0].z-p.z;const shade=face.length===24?78:Math.round(62+16*(nx*.4+ny*.2+nz*.8)/g.radius);ctx.fillStyle=key==='A'?'hsl(30 18% '+shade+'% / .88)':'hsl('+(key==='E'?275:218)+' 65% '+shade+'% / .88)';ctx.fill();ctx.strokeStyle=key==='A'?'#3339':key==='E'?'#9333ea99':'#1d4ed899';ctx.stroke()}ctx.restore()}
 $('showCutter').addEventListener('change',draw);$('cutterUnits').addEventListener('change',draw);
 
-function draw(){editor?.syncZoom();editor?.syncOrbit();const W=canvas.clientWidth,H=canvas.clientHeight;ctx.clearRect(0,0,W,H);hitPoints=[];const b=editor?.frozenBounds()||cameraFrame||bounds();if(!b){hideHover();ctx.fillStyle='#94a3b8';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('Load Program A and/or Program B to begin',W/2,H/2);return}ctx.textAlign='left';
+function draw(){editor?.syncZoom();editor?.syncOrbit();const W=canvas.clientWidth,H=canvas.clientHeight;ctx.clearRect(0,0,W,H);hitPoints=[];coveringFloor=null;const b=editor?.frozenBounds()||cameraFrame||bounds();if(!b){hideHover();ctx.fillStyle='#94a3b8';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('Load Program A and/or Program B to begin',W/2,H/2);return}ctx.textAlign='left';
   const floor=view==='3d' && $('showFloor')?.checked;
   const side=floor?floorSide():null;
-  if(floor){if(side!=='below')drawFloor(b,W,H,side);drawAxes(b,W,H)}else grid(b,W,H);
+  const under=floor && orient({x:0,y:0,z:1}).z < -1e-10;
+  if(floor){if(!under)drawFloor(b,W,H,false);drawAxes(b,W,H)}else grid(b,W,H);
   const pass=showA && editor?.passSelection();
   const layers=[[A,'#111111','A',showA],[B,'#2563eb','B',showB],[E,'#9333ea','E',showA&&showE]].filter(l=>l[3]);
   for(const [program,color,key] of layers)drawPath(program.pts,color,key,b,W,H,pass);
@@ -284,8 +298,11 @@ function draw(){editor?.syncZoom();editor?.syncOrbit();const W=canvas.clientWidt
     if(pass && key!==(showE?'E':'A'))continue;
     drawCutter(program.pts,key,b,W,H);drawMarker(program.pts,color,key,b,W,H);
   }
-  if(floor && side==='below')drawFloor(b,W,H,side);
   editor?.overlay(ctx,b,W,H);if(pass)drawDirection(pass,b,W,H);
+  if(under){
+    drawFloor(b,W,H,true);
+    hitPoints=hitPoints.filter(p=>!behindFloor(p.x,p.y));
+  }
   if(floor)drawFloorLabel(side,W);updateHover()}
 function axisListFor(program){const list=[...DEFAULT_AXES];for(const ax of AXES)if(program.axesUsed.has(ax)&&!list.includes(ax))list.push(ax);return list}
 function fmtAxis(v){return Number.isFinite(v)?v.toFixed(4):'—'}
@@ -344,7 +361,8 @@ function replacePrimaryWithEdited(){
   hideHover();editor?.reset();updateMeta();setProgress(0);updatePositionReadouts();editor?.refresh();draw();
 }
 function clonePrimary(){return {...A,pts:A.pts.map(p=>({...p})),axesUsed:new Set(A.axesUsed)}}
-editor=createCncEditor({orient:p=>orient(p),rotateView,spinView,home,resize,zoom:()=>scale,setZoom:n=>{scale=Math.max(.12,Math.min(1000,n));draw()},fit:fitView,setView,hits:()=>hitPoints,anchor:anchorCamera,center:p=>{pivot(p,true);draw()},clearAnchor:()=>{cameraFrame=null},getA:()=>A,getB:()=>E,setPoints:pts=>{E={...E,pts}},currentB:()=>currentIndex(E.pts),goB:i=>{stopPlaying();stopRepeat();setProgress(i/(E.pts.length-1))},draw,readouts:updatePositionReadouts,project,showB:()=>showA&&showE,showRapid:()=>showRapid,copyA:()=>{E=clonePrimary();showE=true;$('showE').checked=true;editor?.reset();updateMeta();setProgress(0)},replacePrimary:replacePrimaryWithEdited,exportEdited:()=>CncIO.exportProgram(A.sourceText,A.pts,E.pts),nudgeUnit:p=>p.unitLabel==='mm'||(p.unitLabel==='program units'&&$('cutterUnits').value==='mm')?25.4:1});
+editor=createCncEditor({behindFloor,orient:p=>orient(p),rotateView,spinView,home,resize,zoom:()=>scale,setZoom:n=>{scale=Math.max(.12,Math.min(1000,n));draw()},fit:fitView,setView,hits:()=>hitPoints,anchor:anchorCamera,center:p=>{pivot(p,true);draw()},clearAnchor:()=>{cameraFrame=null},getA:()=>A,getB:()=>E,setPoints:pts=>{E={...E,pts}},currentB:()=>currentIndex(E.pts),goB:i=>{stopPlaying();stopRepeat();setProgress(i/(E.pts.length-1))},draw,readouts:updatePositionReadouts,project,showB:()=>showA&&showE,showRapid:()=>showRapid,copyA:()=>{E=clonePrimary();showE=true;$('showE').checked=true;editor?.reset();updateMeta();setProgress(0)},replacePrimary:replacePrimaryWithEdited,exportEdited:()=>CncIO.exportProgram(A.sourceText,A.pts,E.pts),nudgeUnit:p=>p.unitLabel==='mm'||(p.unitLabel==='program units'&&$('cutterUnits').value==='mm')?25.4:1});
+$('oppositeSide').onclick=()=>{yaw+=Math.PI;updateOrientation();draw()};
 $('showFloor').addEventListener('change',draw);
 updateOrientation();editor.syncOrbit();
 $('showE').addEventListener('change',e=>{showE=e.target.checked;draw();editor.refresh()});
