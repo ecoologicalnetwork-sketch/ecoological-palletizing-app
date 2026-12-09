@@ -22,26 +22,30 @@
     function orbPosition(e){
       const r=orb.getBoundingClientRect();
       const x=(e.clientX-r.left)*160/r.width-80, y=(e.clientY-r.top)*160/r.height-76;
-      return {radius:Math.hypot(x,y),angle:Math.atan2(y,x)};
+      return {x,y,radius:Math.hypot(x,y)};
     }
     orb.addEventListener('pointerdown',e=>{
       if(e.button!==0||gesture||orbDrag)return;
       const p=orbPosition(e);if(p.radius>77)return;
       e.preventDefault();orb.focus();orb.setPointerCapture(e.pointerId);
-      orbDrag={id:e.pointerId,x:e.clientX,y:e.clientY,spin:p.radius>=61,angle:p.angle};
+      orbDrag={id:e.pointerId,previous:p,orbit:p.radius>=61?null:api.startOrbit(e.clientX,e.clientY)};
     });
     orb.addEventListener('pointermove',e=>{
       if(!orbDrag||e.pointerId!==orbDrag.id)return;
       if(e.buttons!==undefined&&!(e.buttons&1)){stopOrb(e);return;}
-      if(orbDrag.spin){
-        const p=orbPosition(e);
-        if(p.radius>=12&&orbDrag.angle!==null){
-          const delta=p.angle-orbDrag.angle;
-          api.spinView(Math.atan2(Math.sin(delta),Math.cos(delta)));
-        }
-        orbDrag.angle=p.radius>=12?p.angle:null;
-      }else api.rotateView(e.clientX-orbDrag.x,e.clientY-orbDrag.y);
-      orbDrag.x=e.clientX;orbDrag.y=e.clientY;
+      if(orbDrag.orbit){
+        orbDrag.orbit(e.clientX,e.clientY);
+        return;
+      }
+      const previous=orbDrag.previous,current=orbPosition(e);
+      orbDrag.previous=current;
+      // Only count travel along the rim. A chord through the hub is not a turn.
+      const onRim=p=>p.radius>=57&&p.radius<=84;
+      if(!onRim(previous)||!onRim(current))return;
+      const cross=previous.x*current.y-previous.y*current.x;
+      const dot=previous.x*current.x+previous.y*current.y;
+      const angle=Math.atan2(cross,dot);
+      if(Math.abs(angle)<=Math.PI/4)api.spinView(angle);
     });
     function stopOrb(e){
       if(!orbDrag||(e.pointerId!==undefined&&orbDrag.id!==e.pointerId))return;

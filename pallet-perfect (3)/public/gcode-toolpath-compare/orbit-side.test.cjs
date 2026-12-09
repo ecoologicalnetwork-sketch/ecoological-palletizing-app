@@ -41,6 +41,10 @@ assert.equal(context.tilt, originalTilt);
 events.get('pointerup')(event(2,500,0));
 move(1,12,1);
 assert.ok(normal() >= 0);
+for(let n=0;n<100;n++){
+  move(1,50,1);move(1,10,1);
+  assert.equal(context.tilt,originalTilt,'closed drags restore the view after a tilt limit');
+}
 move(1,-2000,1);
 assert.equal(context.tilt, 0);
 move(1,2300,0); // A missed pointerup cannot keep the camera dragging.
@@ -55,3 +59,6 @@ for(const y of [-500,500,-500,500]) {
 }
 context.switchFloorSide();
 assert.ok(normal() > 0);
+
+for(let n=0;n<100;n++)move(3,100*Math.sin(n),0);
+assert.ok(normal()>0);
