@@ -39,6 +39,7 @@ function importedLine(item: OrderRow, findSku: (sku: string) => string): ReviewL
 export function AstraOrderInput({ boxLibrary, initial, onNext, packingMode, onPackingModeChange, Uploader }: Props) {
   const catalog = useMemo(() => new Map(boxLibrary.map(box => [normalize(box.sku), box.sku])), [boxLibrary]);
   const findSku = (sku: string) => catalog.get(normalize(sku)) ?? '';
+  const paperwork = new URLSearchParams(location.search).get('forgeflow') === 'paperwork';
   const [mode, setMode] = useState<'start' | 'pdf' | 'review'>(initial.review?.length || initial.items.length ? 'review' : 'start');
   const [reference, setReference] = useState<OrderReference | null>(initial.reference);
   const [rows, setRows] = useState<ReviewLine[]>(() => initial.review ?? initial.items.map(item => importedLine(item, findSku)));
@@ -131,14 +132,14 @@ export function AstraOrderInput({ boxLibrary, initial, onNext, packingMode, onPa
 
   if (mode === 'start') return (
     <section className="space-y-6 rounded border border-slate-200 bg-white p-6 shadow-sm">
-      <form className="space-y-3" onSubmit={lookup}>
+      {!paperwork && <form className="space-y-3" onSubmit={lookup}>
         <label htmlFor="astra-po" className="block text-xl font-bold text-slate-900">Find a sales order</label>
         <div className="flex flex-wrap gap-2">
           <input id="astra-po" className={field + ' min-w-0 flex-1'} placeholder="Customer PO number" value={po} disabled={busy} autoComplete="off"
             onChange={e => { setPo(e.target.value); setMatches([]); setError(''); setNotice(''); }} />
           <button type="submit" className={primary} disabled={busy || !po.trim()}>{busy ? 'Looking up…' : 'Look up PO'}</button>
         </div>
-      </form>
+      </form>}
       {notice && <p className="text-sm text-emerald-700" role="status">{notice}</p>}
       {error && <p className="rounded bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
       {matches.length > 0 && (
@@ -153,7 +154,7 @@ export function AstraOrderInput({ boxLibrary, initial, onNext, packingMode, onPa
       <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4">
         <button type="button" className={button} disabled={busy} onClick={() => setMode('pdf')}>Upload sales-order PDF or image</button>
         <button type="button" className={button} disabled={busy} onClick={() => openManual([])}>Enter items manually</button>
-        <button type="button" className={button} disabled={busy || !boxLibrary.length} onClick={loadSample}>Try a sample order</button>
+        {!paperwork && <button type="button" className={button} disabled={busy || !boxLibrary.length} onClick={loadSample}>Try a sample order</button>}
       </div>
     </section>
   );

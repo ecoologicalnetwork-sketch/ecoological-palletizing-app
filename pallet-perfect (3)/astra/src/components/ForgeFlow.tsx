@@ -4,7 +4,9 @@ import { sosRequest } from './SosConnection';
 import type { OrderDraft, OrderRow } from './AstraOrderInput';
 
 const shop = 'https://forgeflow-shop.grant-evans.chatgpt.site';
-export const fromForgeFlow = new URLSearchParams(location.search).get('forgeflow') === '1';
+const mode = new URLSearchParams(location.search).get('forgeflow');
+export const paperworkMode = mode === 'paperwork';
+export const fromForgeFlow = mode === '1' || paperworkMode;
 type Proof = {message: string; signature: string};
 export type ShipmentOrder = {
   id: string; customerPO: string; number: string; customer: string;
@@ -86,6 +88,10 @@ export function ShipmentOrders({catalog, orders, setOrders, packingMode, setMode
       </div>
     </form>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-900">{error}</p>}
+    {!orders.length && <div className="border-t border-slate-200 pt-4">
+      <a className="font-bold text-teal-800 underline" href="?forgeflow=paperwork">Plan from an order PDF or enter SKUs manually</a>
+      <p className="mt-1 text-sm text-slate-600">ForgeFlow will ask for PO numbers and owner approval of the carton counts.</p>
+    </div>}
     {matches.map(row => <button key={row.id} className={button} onClick={()=>add(row)}>
       SO {row.number} · {row.customer} · {row.closed || row.archived ? 'Closed' : 'Open'}
     </button>)}
@@ -129,13 +135,17 @@ export function TransferPlan({orders, pallets, onPrint}: {orders: ShipmentOrder[
   function transfer() {
     const host = window.parent === window ? window.opener : window.parent;
     if (!host || host.closed) return;
-    host.postMessage({type:'forgeflow.pallet.v1', proofs:orders.map(o=>o.proof), pallets:loads}, shop);
+    if (paperworkMode) {
+      host.postMessage({type:'forgeflow.paperwork.v1', pallets:loads.map(({size,limit})=>({size,limit}))}, shop);
+    } else {
+      host.postMessage({type:'forgeflow.pallet.v1', proofs:orders.map(o=>o.proof), pallets:loads}, shop);
+    }
     setSent(true);
   }
   return <div className="mx-auto mb-4 flex max-w-5xl flex-wrap items-center gap-3 rounded-xl border border-teal-300 bg-teal-50 p-4 text-teal-950">
     <strong className="mr-auto">{loads.map((p,i)=>'Pallet '+(i+1)+' · '+p.limit+' boxes').join(' / ')}</strong>
     <button className={button} onClick={onPrint}>Download paperwork</button>
-    <button className={primary} disabled={!orders.length || !loads.length} onClick={transfer}>
+    <button className={primary} disabled={(!paperworkMode && !orders.length) || !loads.length} onClick={transfer}>
       {sent?'Send again to ForgeFlow':'Use in ForgeFlow'}
     </button>
   </div>;

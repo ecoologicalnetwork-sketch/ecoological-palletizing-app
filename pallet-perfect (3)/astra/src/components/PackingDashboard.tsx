@@ -1,4 +1,4 @@
-import { fromForgeFlow, ShipmentOrders, TransferPlan, type ShipmentOrder } from './ForgeFlow';
+import { fromForgeFlow, paperworkMode, ShipmentOrders, TransferPlan, type ShipmentOrder } from './ForgeFlow';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Box, Pallet, BuildStep, PalletBase, SOSConfig, StandardBox } from '../types';
 import { AstraOrderInput, type OrderRow, type OrderDraft } from './AstraOrderInput';
@@ -1223,7 +1223,7 @@ export const PackingDashboard = ({
       </header>
 
       <main className="p-6 md:p-10 max-w-7xl mx-auto">
-        {fromForgeFlow && (step === 'packing' || step === 'summary') && checks.length === 0 && (
+        {fromForgeFlow && !draft.reference?.historicalPlan && (step === 'packing' || step === 'summary') && checks.length === 0 && (
           <TransferPlan orders={shipmentOrders} pallets={pallets} onPrint={generatePDF} />
         )}
         <AnimatePresence mode="wait">
@@ -1231,7 +1231,10 @@ export const PackingDashboard = ({
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
               <div className="max-w-3xl mx-auto">
                 {buildError && <p role="alert" className="mb-3 text-sm text-rose-700">{buildError}</p>}
-                {fromForgeFlow ? (
+                {paperworkMode && <div className="mb-3 rounded-lg border border-teal-200 bg-teal-50 p-4">
+                  <strong>Planning from paperwork</strong> · <a className="underline" href="?forgeflow=1">Return to verified PO lookup</a>
+                </div>}
+                {fromForgeFlow && !paperworkMode ? (
                   <ShipmentOrders catalog={boxLibrary} orders={shipmentOrders} setOrders={setShipmentOrders}
                     packingMode={packingMode} setMode={setPackingMode} onContinue={handleOptimization} />
                 ) : <AstraOrderInput
