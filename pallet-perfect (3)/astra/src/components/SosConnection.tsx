@@ -8,7 +8,7 @@ export class SosRequestError extends Error {
 }
 
 type SosAction =
-  | { action: 'lookup'; po: string }
+  | { action: 'lookup' | 'shipment'; po: string }
   | { action: 'status' | 'connect' }
   | { action: 'register'; clientId: string; clientSecret: string };
 

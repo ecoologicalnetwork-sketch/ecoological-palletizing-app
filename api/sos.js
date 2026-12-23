@@ -1,3 +1,4 @@
+import { attestOrder } from '../pallet-perfect (3)/server/forgeflow.js';
 import { requireStaff, RequestError } from '../pallet-perfect (3)/server/astra-access.js';
 import { beginConsent, finishConsent, registerApp, returnPath, status } from '../pallet-perfect (3)/server/astra-sos-auth.js';
 import { lookupOrders } from '../pallet-perfect (3)/server/astra-orders.js';
@@ -28,6 +29,13 @@ export default async function handler(req, res) {
       catch { throw new RequestError(400, 'BAD_REQUEST', 'Use the Palletizer SOS lookup form.'); }
     }
     switch (body?.action) {
+      case 'shipment': {
+        const orders = await lookupOrders(body.po);
+        return res.status(200).json({orders: orders.map(order => ({
+          id: order.id, number: order.number, customerPO: order.customerPO, customer: order.customer,
+          closed: order.closed, archived: order.archived, proof: attestOrder(order)
+        }))});
+      }
       case 'lookup': return res.status(200).json({orders: await lookupOrders(body.po)});
       case 'status': return res.status(200).json(await status(email));
       case 'connect': return res.status(200).json(await beginConsent(email, req, res));
