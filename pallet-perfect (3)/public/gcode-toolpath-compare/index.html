@@ -22,12 +22,25 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
 <style>
 .card.dragover{background:#eff6ff!important;outline:2px dashed #60a5fa;outline-offset:-7px;transform:translateY(-1px)}
 .dropHint{font-size:11px;color:#94a3b8;margin-top:5px}
-.readouts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-.positionCard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px}.positionCard.a{border-left:4px solid var(--a)}.positionCard.b{border-left:4px solid var(--b)}
-.positionHead{display:flex;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:8px}.positionTitle{font-weight:750;font-size:13px}.lineReadout{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}
-.axisGrid{display:grid;grid-template-columns:repeat(5,minmax(74px,1fr));gap:7px}.axisItem{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;padding:6px 8px}.axisLabel{font-size:10px;font-weight:800;color:#64748b}.axisValue{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:2px;white-space:nowrap}
-.sourceLine{margin-top:7px;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:900px){.axisGrid{grid-template-columns:repeat(3,minmax(74px,1fr))}}@media(max-width:800px){.readouts{grid-template-columns:1fr}}
+.readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:10px;margin-bottom:12px}
+.positionCard{background:#fff;border:1px solid var(--line);border-left:4px solid var(--a);border-radius:10px}
+.positionCard.b{border-left-color:var(--b)}
+.positionCard.edited{border-left-color:#9333ea}
+.positionHead{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;list-style:none;border-radius:8px}
+.positionHead::-webkit-details-marker{display:none}
+.positionHead::after{content:"";width:6px;height:6px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.positionCard[open] .positionHead::after{transform:rotate(45deg)}
+.positionHead:hover{background:#f8fafc}
+.positionHead:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.positionTitle{font-weight:700;font-size:13px}
+.lineReadout{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;text-align:right;color:var(--muted)}
+.axisGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;padding:0 10px}
+.axisItem{background:#f8fafc;border:1px solid #edf1f5;border-radius:8px;padding:6px}
+.axisLabel{font-size:10px;font-weight:800;color:#64748b}
+.axisValue{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:2px;overflow-wrap:anywhere}
+.sourceLine{margin:8px 12px 12px;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:1000px){.positionHead{grid-template-columns:1fr auto;gap:4px}.lineReadout{grid-row:2;text-align:left}.positionHead::after{grid-column:2;grid-row:1/3}}
+@media(max-width:720px){.readouts{grid-template-columns:1fr;gap:5px}.positionHead{grid-template-columns:auto 1fr auto;gap:8px}.lineReadout{grid-row:auto;text-align:right}.positionHead::after{grid-column:auto;grid-row:auto}}
 </style>
 <style>
 .clearBtn{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;cursor:pointer}.clearBtn:disabled{opacity:.4;cursor:default}
@@ -50,11 +63,18 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
   </div>
   <div class="loaders">
     <div class="card a" id="dropA">
-      <div class="fileRow"><strong>Program A — Primary</strong><label class="fileBtn">Choose file<input id="fa" type="file" accept=".nc,.tap,.gcode,.txt,.sub,*/*"></label><button id="clearA" class="clearBtn" disabled aria-label="Clear Program A">Clear file</button><label class="toggle"><input id="showA" type="checkbox" checked aria-label="Program A file visible">File Visible</label><span id="na" class="filename">No file loaded</span></div>
+      <div class="fileRow"><strong>Program A — Primary</strong><label class="fileBtn">Choose file<input id="fa" type="file" accept=".nc,.tap,.gcode,.txt,.sub,*/*"></label><button id="clearA" class="clearBtn" disabled aria-label="Clear Program A">Clear file</button><label class="toggle"><input id="showA" type="checkbox" checked aria-label="Program A file visible">File Visible</label><span id="na" class="filename" aria-live="polite">No file loaded</span></div>
       <div id="saMeta" class="stats">0 motion points</div><div class="dropHint">Drag &amp; drop a G-code program anywhere on this panel.</div>
     </div>
     <div class="card b" id="dropB">
-      <div class="fileRow"><strong>Program B — Comparison</strong><label class="fileBtn">Choose file<input id="fb" type="file" accept=".nc,.tap,.gcode,.txt,.sub,*/*"></label><button id="clearB" class="clearBtn" disabled aria-label="Clear Program B">Clear file</button><label class="toggle"><input id="showB" type="checkbox" checked aria-label="Program B file visible">File Visible</label><span id="nb" class="filename">No file loaded</span></div>
+      <div class="fileRow">
+        <strong>Program B — Comparison</strong>
+        <button id="useBAsPrimary" type="button" disabled title="Copy Program B into Program A for editing">Use B as Primary</button>
+        <label class="fileBtn">Choose file<input id="fb" type="file" accept=".nc,.tap,.gcode,.txt,.sub,*/*"></label>
+        <button id="clearB" class="clearBtn" disabled aria-label="Clear Program B">Clear file</button>
+        <label class="toggle"><input id="showB" type="checkbox" checked aria-label="Program B file visible">File Visible</label>
+        <span id="nb" class="filename">No file loaded</span>
+      </div>
       <div id="sbMeta" class="stats">0 motion points</div><div class="dropHint">Drag &amp; drop a G-code program anywhere on this panel.</div>
     </div>
   </div>
@@ -63,8 +83,23 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
     <label class="toggle"><input id="showE" type="checkbox" checked><span class="legendDot" style="background:#9333ea"></span> Edited A</label><label class="toggle"><input id="showPoints" type="checkbox" checked> Point dots</label><label class="toggle"><input id="showRapid" type="checkbox"> Rapid moves</label>
     <span class="sep"></span><label class="toggle"><input id="showCutter" type="checkbox" checked> Cutter · ¼″ × 2½″</label><label class="toggle">Unspecified units <select id="cutterUnits"><option value="in">Inches</option><option value="mm">Millimeters</option></select></label><span class="sep"></span><button id="fitBtn">Fit all</button><button id="reset3dBtn">Reset 3D</button><label class="toggle">Line width <select id="lineWidth"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
   </div>
-  <div class="readouts"><div class="positionCard a"><div class="positionHead"><span class="positionTitle">Program A position</span><span id="aLine" class="lineReadout">Line —</span></div><div id="aAxes" class="axisGrid"></div><div id="aSource" class="sourceLine">No program loaded</div></div><div class="positionCard b"><div class="positionHead"><span class="positionTitle">Program B position</span><span id="bLine" class="lineReadout">Line —</span></div><div id="bAxes" class="axisGrid"></div><div id="bSource" class="sourceLine">No program loaded</div></div></div>
-  <div class="positionCard" style="border-left:4px solid #9333ea;margin-bottom:12px"><div class="positionHead"><span class="positionTitle">Edited A · purple</span><span id="eLine" class="lineReadout">Line —</span></div><div id="eAxes" class="axisGrid"></div><div id="eSource" class="sourceLine">No program loaded</div></div>
+  <div class="readouts">
+    <details class="positionCard a">
+      <summary class="positionHead"><span class="positionTitle">Program A position</span><span id="aLine" class="lineReadout">Line —</span></summary>
+      <div id="aAxes" class="axisGrid"></div>
+      <div id="aSource" class="sourceLine">No program loaded</div>
+    </details>
+    <details class="positionCard b">
+      <summary class="positionHead"><span class="positionTitle">Program B position</span><span id="bLine" class="lineReadout">Line —</span></summary>
+      <div id="bAxes" class="axisGrid"></div>
+      <div id="bSource" class="sourceLine">No program loaded</div>
+    </details>
+    <details class="positionCard edited">
+      <summary class="positionHead"><span class="positionTitle">Edited A position</span><span id="eLine" class="lineReadout">Line —</span></summary>
+      <div id="eAxes" class="axisGrid"></div>
+      <div id="eSource" class="sourceLine">No program loaded</div>
+    </details>
+  </div>
   <div class="viewerWrap">
     <canvas id="viewer"></canvas><div id="pointTooltip" role="tooltip" hidden></div>
     <div class="timeline"><div class="timelineTop"><label>Program position</label><div class="miniControls"><button id="prevBtn" aria-label="Previous point" title="Click for one point; hold to repeat">◀ Point</button><button id="nextBtn" aria-label="Next point" title="Click for one point; hold to repeat">Point ▶</button><button id="playBtn">▶ Play</button><button id="endBtn">End</button><span id="positionReadout" class="readout">100%</span></div></div><input id="progress" type="range" min="0" max="1" value="0" step="any" aria-label="Program position" /></div>
@@ -85,9 +120,81 @@ function stripComments(line){let out='',depth=0;for(const ch of line){if(ch==='(
 function parseGcode(text){return CncNav.markPositioning(CncIO.parse(text))}
 function makePoint(st,type,line,block,raw){const p={type,line,block,raw,unitLabel:st.unitLabel};for(const ax of AXES)p[ax.toLowerCase()]=st[ax];return p}
 const loadVersions={A:0,B:0};
-function clearProgram(key){if(key==='A'&&editor?.hasChanges()&&!window.confirm('Clear A and its edited version?'))return;loadVersions[key]++;stopPlaying();stopRepeat();if(key==='A')A=emptyProgram();else B=emptyProgram();if(key==='A'){primaryReplaced=false;E=clonePrimary();editor?.reset();}const k=key.toLowerCase();$('f'+k).value='';$('n'+k).textContent='No file loaded';hideHover();updateMeta();if(!A.pts.length&&!B.pts.length)setProgress(0);else{draw();updatePositionReadouts()}editor?.refresh();draw()}
+function clearProgram(key){
+  if(key==='A'&&editor?.hasChanges()&&!window.confirm('Clear A and its edited version?'))return;
+  loadVersions[key]++;
+  stopPlaying();
+  stopRepeat();
+  if(key==='A'){
+    A=emptyProgram();
+    primaryReplaced=false;
+    E=clonePrimary();
+    editor?.reset();
+  }else{
+    B=emptyProgram();
+    $('useBAsPrimary').disabled=true;
+  }
+  const k=key.toLowerCase();
+  $('f'+k).value='';
+  $('n'+k).textContent='No file loaded';
+  hideHover();
+  updateMeta();
+  if(!A.pts.length&&!B.pts.length)setProgress(0);
+  else updatePositionReadouts();
+  editor?.refresh();
+  draw();
+}
 for(const key of ['A','B'])$('clear'+key).addEventListener('click',()=>clearProgram(key));
-function loadFileObject(file,target,key){if(!file)return;if(key==='A'&&editor?.hasChanges()&&!window.confirm('Replace A and its edited version?'))return;const version=++loadVersions[key];const rd=new FileReader();rd.onerror=()=>{if(version===loadVersions[key])target.textContent='Could not read file'};rd.onload=()=>{if(version!==loadVersions[key])return;target.textContent=file.name;const parsed=parseGcode(String(rd.result||'')),program={name:file.name,...parsed,limitations:[...new Set(String(rd.result||'').split(/\r?\n/).flatMap(line=>[...stripComments(line).matchAll(/G\s*(92|52|48\.1|0?[2356])(?![\d.])/gi)].map(m=>'G'+m[1])))]};if(key==='A')A=program;else B=program;if(key==='A'){primaryReplaced=false;E=clonePrimary();editor?.reset();}stopPlaying();hideHover();updateMeta();setProgress(0);fitView();updatePositionReadouts();editor?.refresh();draw()};rd.readAsText(file)}
+$('useBAsPrimary').addEventListener('click',useBAsPrimary);
+
+function loadFileObject(file,target,key){
+  if(!file)return;
+  if(key==='A'&&editor?.hasChanges()&&!window.confirm('Replace A and its edited version?'))return;
+  const version=++loadVersions[key];
+  if(key==='B')$('useBAsPrimary').disabled=true;
+  const reader=new FileReader();
+  function failed(message){
+    if(version!==loadVersions[key])return;
+    const current=key==='A'?A:B;
+    target.textContent=current.name ? current.name+' · '+message : message;
+    if(key==='B')$('useBAsPrimary').disabled=B.pts.length<2;
+    $('f'+key.toLowerCase()).value='';
+  }
+  reader.onerror=()=>failed('Could not read '+file.name);
+  reader.onload=()=>{
+    if(version!==loadVersions[key])return;
+    const text=String(reader.result||'');
+    let parsed;
+    try{
+      parsed=parseGcode(text);
+    }catch(error){
+      failed('Could not load '+file.name+' · '+error.message);
+      return;
+    }
+    const codes=text.split(/\r?\n/).flatMap(line=>
+      [...stripComments(line).matchAll(/G\s*(92|52|48\.1|0?[2356])(?![\d.])/gi)].map(m=>'G'+m[1])
+    );
+    const program={name:file.name,...parsed,limitations:[...new Set(codes)]};
+    target.textContent=file.name;
+    if(key==='A'){
+      A=program;
+      primaryReplaced=false;
+      E=clonePrimary();
+      editor?.reset();
+    }else{
+      B=program;
+      $('useBAsPrimary').disabled=B.pts.length<2;
+    }
+    stopPlaying();
+    stopRepeat();
+    hideHover();
+    updateMeta();
+    setProgress(0);
+    fitView();
+    editor?.refresh();
+  };
+  reader.readAsText(file);
+}
 function loadInput(input,target,key){loadFileObject(input.files?.[0],target,key)}
 $('fa').addEventListener('change',()=>loadInput($('fa'),$('na'),'A'));$('fb').addEventListener('change',()=>loadInput($('fb'),$('nb'),'B'));
 function setupDropZone(cardId,targetId,key){const card=$(cardId),target=$(targetId);let depth=0;card.addEventListener('dragenter',e=>{e.preventDefault();depth++;card.classList.add('dragover')});card.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy'});card.addEventListener('dragleave',e=>{e.preventDefault();depth=Math.max(0,depth-1);if(depth===0)card.classList.remove('dragover')});card.addEventListener('drop',e=>{e.preventDefault();depth=0;card.classList.remove('dragover');const file=e.dataTransfer.files?.[0];if(file)loadFileObject(file,target,key)})}
@@ -165,9 +272,13 @@ function home(){underside=false;view='3d';yaw=HOME_YAW;tilt=.92;roll=0;updateOri
 function updateMeta(){$("clearA").disabled=!A.name;$("clearB").disabled=!B.name;updateStepControls();const fmt=o=>`${Math.max(0,o.pts.length-1).toLocaleString()} motion points${o.name?` · ${o.unitLabel}`:''}`;$('saMeta').textContent=fmt(A);$('sbMeta').textContent=fmt(B);const b=bounds(false),units=A.name&&B.name&&A.unitLabel===B.unitLabel?A.unitLabel:(A.name&&!B.name?A.unitLabel:(!A.name&&B.name?B.unitLabel:'program units'));$('boundsText').textContent=b?`X ${(b.xmax-b.xmin).toFixed(3)} · Y ${(b.ymax-b.ymin).toFixed(3)} · Z ${(b.zmax-b.zmin).toFixed(3)} ${units} span`:'Load one or both programs.'}
 function resize(){const rect=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
 function rot3(p,b){return orient({x:p.x-b.cx,y:p.y-b.cy,z:p.z-b.cz})}
+function screenPoint(p,b,W,H,unit){
+  const q=rot3(p,b);
+  return {x:W/2+panX+q.x*unit,y:H/2+panY-q.y*unit,depth:q.z,weight:1};
+}
 function project(p,b,W,H){
-  const q=rot3(p,b),unit=pixelsPerUnit(b,W,H);
-  return [W/2+panX+q.x*unit,H/2+panY-q.y*unit];
+  const {x,y}=screenPoint(p,b,W,H,pixelsPerUnit(b,W,H));
+  return [x,y];
 }
 function floorSide(){
   const normal=orient({x:0,y:0,z:1}).z;
@@ -231,9 +342,45 @@ function currentIndex(pts){return pts.length?Math.min(pts.length-1,Math.max(0,Ma
 let hitPoints=[],hoverPosition=null;
 function hideHover(){hoverPosition=null;$('pointTooltip').hidden=true}
 function updateHover(){const tip=$('pointTooltip');if(!hoverPosition||dragging){tip.hidden=true;return}const hits=[];for(const key of ['A','B','E']){let nearest=null,distance=100;for(const p of hitPoints){if(p.key!==key)continue;const d=(p.x-hoverPosition.x)**2+(p.y-hoverPosition.y)**2;if(d<=distance){nearest=p;distance=d}}if(nearest)hits.push(nearest)}tip.replaceChildren();for(const p of hits){const row=document.createElement('div');row.style.color=p.color;row.textContent=p.key+' · Point '+p.index+' · Line '+p.point.line+(p.point.block!==null?' · N'+p.point.block:'');tip.append(row)}tip.hidden=!hits.length;if(hits.length){tip.style.left=Math.max(4,Math.min(canvas.clientWidth-tip.offsetWidth-6,hoverPosition.x+16))+'px';tip.style.top=Math.max(4,Math.min(canvas.clientHeight-tip.offsetHeight-6,hoverPosition.y+16))+'px'}}
-function drawPath(pts,color,key,b,W,H,pass){
+function projectPaths(layers,b,W,H){
+  const unit=pixelsPerUnit(b,W,H);
+  let far=Infinity,near=-Infinity;
+  const paths=layers.map(([program])=>program.pts.map(p=>{
+    const q=screenPoint(p,b,W,H,unit);
+    if(p.type!=='start'&&(showRapid||p.type!=='rapid')){
+      far=Math.min(far,q.depth);
+      near=Math.max(near,q.depth);
+    }
+    return q;
+  }));
+  if(view!=='3d'||near<=far)return paths;
+
+  // A shared scale keeps coincident paths identical. Fade the cue toward
+  // zero as a flat part turns face-on so tiny depth differences stay subtle.
+  const middle=(near+far)/2;
+  const halfRange=Math.max((near-far)/2,dataSpan(b)*.08);
+  for(const path of paths)for(const p of path){
+    const depth=Math.max(-1,Math.min(1,(p.depth-middle)/halfRange));
+    p.weight=1+.12*depth;
+  }
+  return paths;
+}
+
+function taperedSegment(a,b){
+  // Two round ends joined by a continuous taper, even on long moves.
+  const angle=Math.atan2(b.y-a.y,b.x-a.x)+Math.PI/2;
+  const start=lineWidth*a.weight/2,end=lineWidth*b.weight/2;
+  ctx.moveTo(a.x+Math.cos(angle)*start,a.y+Math.sin(angle)*start);
+  ctx.arc(a.x,a.y,start,angle,angle+Math.PI);
+  ctx.arc(b.x,b.y,end,angle+Math.PI,angle+2*Math.PI);
+  ctx.closePath();
+}
+
+function drawPath(pts,color,key,screen,pass){
   if(!pts.length)return;
-  const progressIndex=currentIndex(pts),screen=pts.map(p=>project(p,b,W,H));
+  const progressIndex=currentIndex(pts);
+  // Bound the complexity of each fill when thousands of round ends overlap.
+  const batchSize=32;
   const bucket=i=>{
     if(pass){
       if(key==='E')return i>=pass.span[0] && i<=pass.span[1]?1:.10;
@@ -246,27 +393,50 @@ function drawPath(pts,color,key,b,W,H,pass){
   ctx.strokeStyle=color;ctx.fillStyle=color;
   for(const alpha of [pass ? .10 : .23,1]){
     ctx.globalAlpha=alpha;
-    for(const rapid of [false,true]){
-      if(rapid&&!showRapid)continue;
-      ctx.setLineDash(rapid?[5,5]:[]);ctx.beginPath();
-      for(let i=1;i<pts.length;i++){
-        if(bucket(i)!==alpha||(pts[i].type==='rapid')!==rapid)continue;
-        ctx.moveTo(...screen[i-1]);ctx.lineTo(...screen[i]);
+    ctx.beginPath();
+    for(let i=1;i<pts.length;i++){
+      if(view==='3d'&&i%batchSize===0){
+        ctx.fill();
+        ctx.beginPath();
       }
-      ctx.stroke();
+      if(bucket(i)!==alpha||pts[i].type==='rapid')continue;
+      const a=screen[i-1],b=screen[i];
+      if(view==='3d')taperedSegment(a,b);
+      else{ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)}
+    }
+    if(view==='3d')ctx.fill();
+    else ctx.stroke();
+    if(showRapid){
+      ctx.setLineDash([5,5]);
+      for(let i=1;i<pts.length;i++){
+        if(bucket(i)!==alpha||pts[i].type!=='rapid')continue;
+        const a=screen[i-1],b=screen[i];
+        ctx.lineWidth=lineWidth*(a.weight+b.weight)/2;
+        ctx.beginPath();
+        ctx.moveTo(a.x,a.y);
+        ctx.lineTo(b.x,b.y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.lineWidth=lineWidth;
     }
     if(showPoints){
       ctx.beginPath();
       for(let i=1;i<pts.length;i++){
+        if(i%batchSize===0){
+          ctx.fill();
+          ctx.beginPath();
+        }
         if(bucket(i)!==alpha||(pts[i].type==='rapid'&&!showRapid))continue;
-        const [x,y]=screen[i];ctx.moveTo(x+2.6,y);ctx.arc(x,y,2.6,0,Math.PI*2);
+        const {x,y,weight}=screen[i],radius=2.6*weight;
+        ctx.moveTo(x+radius,y);ctx.arc(x,y,radius,0,Math.PI*2);
       }
       ctx.fill();
     }
   }
   for(let i=0;i<pts.length;i++){
     if(i!==progressIndex&&(!showPoints||i===0||(pts[i].type==='rapid'&&!showRapid)))continue;
-    hitPoints.push({x:screen[i][0],y:screen[i][1],index:i,key,color,point:pts[i]});
+    hitPoints.push({x:screen[i].x,y:screen[i].y,index:i,key,color,point:pts[i]});
   }
   ctx.restore();
 }
@@ -304,7 +474,8 @@ function draw(){editor?.syncZoom();editor?.syncOrbit();const W=canvas.clientWidt
   if(view==='3d')drawAxes(b,W,H);else draw2DAxes(b,W,H);
   const pass=showA && editor?.passSelection();
   const layers=[[A,'#111111','A',showA],[B,'#2563eb','B',showB],[E,'#9333ea','E',showA&&showE]].filter(l=>l[3]);
-  for(const [program,color,key] of layers)drawPath(program.pts,color,key,b,W,H,pass);
+  const paths=projectPaths(layers,b,W,H);
+  layers.forEach(([program,color,key],i)=>drawPath(program.pts,color,key,paths[i],pass));
   for(const [program,color,key] of layers){
     if(pass && key!==(showE?'E':'A'))continue;
     drawCutter(program.pts,key,b,W,H);drawMarker(program.pts,color,key,b,W,H);
@@ -377,14 +548,36 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();if(pointerOwner)return;sc
 document.addEventListener('keydown',e=>{if(e.key==='Escape')cancelPointer()});
 
 window.addEventListener('resize',resize);resize();updateMeta();setProgress(0);
+// Expanding a tool in the lower panel can also resize the canvas.
+if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);
+
 function replacePrimaryWithEdited(){
   if(A.pts.length<2||E.pts.length<2)throw new Error('Load Program A before replacing it.');
   const text=CncIO.exportProgram(A.sourceText,A.pts,E.pts),parsed=parseGcode(text);
   if(parsed.pts.length!==E.pts.length)throw new Error('The edited program could not be rebuilt with matching motion points.');
-  const next={...A,...parsed};
-  loadVersions.A++;stopPlaying();stopRepeat();A=next;E=clonePrimary();primaryReplaced=true;
-  $('fa').value='';$('na').textContent=A.name;showA=showE=true;$('showA').checked=$('showE').checked=true;
-  hideHover();editor?.reset();updateMeta();setProgress(0);updatePositionReadouts();editor?.refresh();draw();
+  installPrimary({...A,...parsed},true);
+}
+function useBAsPrimary(){
+  if(B.pts.length<2)return;
+  if((primaryReplaced||editor?.hasChanges())&&!window.confirm('Replace Program A with Program B and discard your edits to A?'))return;
+  installPrimary(structuredClone(B),false);
+  fitView();
+}
+function installPrimary(program,lockedIn){
+  loadVersions.A++;
+  stopPlaying();
+  stopRepeat();
+  A=program;
+  E=clonePrimary();
+  primaryReplaced=lockedIn;
+  $('fa').value='';
+  $('na').textContent=A.name;
+  showA=showE=true;
+  $('showA').checked=$('showE').checked=true;
+  hideHover();
+  editor?.reset();
+  updateMeta();
+  setProgress(0);
 }
 function clonePrimary(){return {...A,pts:A.pts.map(p=>({...p})),axesUsed:new Set(A.axesUsed)}}
 editor=createCncEditor({behindFloor,orient:p=>orient(p),startOrbit,rotateView,spinView,home,resize,zoom:()=>scale,setZoom:n=>{scale=Math.max(.12,Math.min(1000,n));draw()},fit:fitView,setView,hits:()=>hitPoints,anchor:anchorCamera,center:p=>{pivot(p,true);draw()},clearAnchor:()=>{cameraFrame=null},getA:()=>A,getB:()=>E,setPoints:pts=>{E={...E,pts}},currentB:()=>currentIndex(E.pts),goB:i=>{stopPlaying();stopRepeat();setProgress(i/(E.pts.length-1))},draw,readouts:updatePositionReadouts,project,showB:()=>showA&&showE,showRapid:()=>showRapid,copyA:()=>{E=clonePrimary();showE=true;$('showE').checked=true;editor?.reset();updateMeta();setProgress(0)},replacePrimary:replacePrimaryWithEdited,exportEdited:()=>CncIO.exportProgram(A.sourceText,A.pts,E.pts),nudgeUnit:p=>p.unitLabel==='mm'||(p.unitLabel==='program units'&&$('cutterUnits').value==='mm')?25.4:1});

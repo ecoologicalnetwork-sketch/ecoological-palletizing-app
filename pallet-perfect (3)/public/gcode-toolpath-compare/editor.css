@@ -16,14 +16,20 @@
 .editPanel textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px ui-monospace,monospace}
 .editPanel summary{cursor:pointer;font-size:13px;margin:10px 0}.editPanel table{border-collapse:collapse;width:100%;font:12px ui-monospace,monospace}.editPanel th,.editPanel td{text-align:left;padding:7px;border-bottom:1px solid var(--line)}
 .editDiff{max-height:220px;overflow:auto}.editIntent{margin:12px 0}.editIntent label{font-size:12px;display:block;margin-bottom:5px}.editIntent textarea{min-height:65px;font:13px system-ui}
-.timelineTop,.positionHead,.miniControls{flex-wrap:wrap}.editPanel :focus-visible,.directEditor :focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
-.directEditor{background:#f8fafc;padding:12px 14px;border-bottom:1px solid var(--line)}.directTop{margin-bottom:10px}.directTop strong{margin-right:auto;font-size:16px}.directActions{margin-bottom:9px}
+.timelineTop,.miniControls{flex-wrap:wrap}.editPanel :focus-visible,.directEditor :focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+.loaders .card{min-width:0}
+.fileRow .filename{flex-basis:100%;max-width:100%}
+#useBAsPrimary{border:1px solid #bfdbfe;border-radius:8px;background:#eff6ff;color:#1d4ed8;padding:7px 10px;font:600 13px system-ui;cursor:pointer}
+#useBAsPrimary:hover:enabled{background:#dbeafe;border-color:#60a5fa}
+#useBAsPrimary:disabled{background:#f8fafc;border-color:var(--line);color:var(--muted);cursor:default}
+.directEditor{background:#f8fafc;padding:12px 14px;border-top:1px solid var(--line)}.directTop{margin-bottom:10px}.directTop strong{margin-right:auto;font-size:16px}.directActions{margin-bottom:9px}
 .directSettings{font-size:12px;gap:14px}.directSettings input{accent-color:#0f766e}.directSettings #axisLocks{display:flex;gap:10px;flex-wrap:wrap}.directSettings label{display:flex;align-items:center;gap:3px}.dragMode{color:#0f766e;margin-left:auto}
 .pinSummary{margin-top:8px;font:12px ui-monospace,monospace;gap:16px}#startPinText{color:#b45309}#endPinText{color:#9333ea}#editCount{color:#64748b;margin-left:auto}
 .canvasStage{position:relative}#viewer{height:clamp(340px,56vh,580px)}#viewer.pointHover{cursor:crosshair}#viewer.pointDragging{cursor:grabbing}
 .selectionBadge{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);background:#fffffff0;border:1px solid #0f766e66;padding:8px 10px;border-radius:8px;font:12px ui-monospace,monospace;pointer-events:none;color:#0f766e}
 .editingExpanded{overflow:hidden}.viewerWrap.expandedEditor{position:fixed;inset:10px;z-index:100;display:flex;flex-direction:column;box-shadow:0 0 0 20px #eef2f6}.expandedEditor .canvasStage{flex:1;min-height:120px}.expandedEditor #viewer{height:100%}.expandedEditor .timeline{flex-shrink:0}
-.viewTools{display:flex;gap:4px}.viewTools button{padding:4px 7px;font-size:12px}
+.expandedEditor .directEditor{max-height:40%;min-height:0;overflow:auto}
+.viewTools{display:flex;flex-wrap:wrap;gap:4px}.viewTools button{padding:4px 7px;font-size:12px}
 .directSettings select{font:13px system-ui;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px}.directSettings .dragMode{gap:7px}.cutterToggle{white-space:nowrap}
 #zoomReadout{align-self:center;font:12px ui-monospace,monospace;color:var(--muted);min-width:78px;text-align:right}
 .selectionHint{margin:0 0 10px;font-size:12px;color:var(--muted);line-height:1.5}.viewSettings{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:10px}.zoomControl{display:flex;align-items:center;gap:8px;font-size:12px;flex:1;max-width:470px}.zoomControl input{min-width:100px;width:100%;accent-color:#0f766e}.viewSettings #zoomReadout{min-width:62px}.directSettings .dragMode{margin-left:0}

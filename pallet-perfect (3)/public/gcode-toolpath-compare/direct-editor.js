@@ -14,7 +14,7 @@
       <div class="pinSummary"><span id="startPinText">Start: not pinned</span><span id="endPinText">End: not pinned</span><span id="editCount">No draft edits</span></div>
       <div id="editStatus" class="editStatus" role="status" aria-live="polite"></div>`;
     const tools=document.createElement('nav');tools.className='pathTools';tools.setAttribute('aria-label','Point tools');tools.innerHTML=`<button id="moveMode" class="active" aria-pressed="true" title="Select and move points">Move</button><button id="addPointMode" aria-pressed="false" title="Click anywhere on an A segment to add an editable point">+ Add</button><button id="deletePointMode" aria-pressed="false" title="Click an A point to delete it">− Delete</button>`;stage.append(tools);
-    wrap.prepend(bar);
+    wrap.append(bar);
     const lock=document.createElement('button');lock.id='lockIn';lock.className='lockInCorner';lock.textContent='Lock In';lock.title='Make these edits the new Program A';lock.disabled=true;stage.append(lock);
     const orb=document.createElement('canvas');orb.id='navigationOrb';orb.width=320;orb.height=320;orb.tabIndex=0;orb.setAttribute('role','application');orb.title='Drag the center to orbit. Turn the outer ring to spin in the current plane.';
     orb.setAttribute('aria-label',orb.title+' Arrow keys orbit, Shift plus Left or Right spins, Home resets.');stage.append(orb);
