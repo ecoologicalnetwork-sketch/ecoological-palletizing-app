@@ -1,4 +1,4 @@
-import { attestOrder } from '../pallet-perfect (3)/server/forgeflow.js';
+import { attestOrder, shopRequest } from '../pallet-perfect (3)/server/forgeflow.js';
 import { requireStaff, RequestError } from '../pallet-perfect (3)/server/astra-access.js';
 import { beginConsent, finishConsent, registerApp, returnPath, status } from '../pallet-perfect (3)/server/astra-sos-auth.js';
 import { lookupOrders } from '../pallet-perfect (3)/server/astra-orders.js';
@@ -22,12 +22,14 @@ export default async function handler(req, res) {
     return res.status(405).json({code: 'METHOD_NOT_ALLOWED', error: 'Use the Palletizer SOS lookup form.'});
   }
   try {
-    const {email} = await requireStaff(req);
     let body = req.body;
     if (typeof body === 'string') {
       try { body = JSON.parse(body); }
       catch { throw new RequestError(400, 'BAD_REQUEST', 'Use the Palletizer SOS lookup form.'); }
     }
+    // The shop integration can only look up remaining units for an exact PO.
+    const shop = body?.action === 'shipment' && shopRequest(req);
+    const {email} = shop ? {email: ''} : await requireStaff(req);
     switch (body?.action) {
       case 'shipment': {
         const orders = await lookupOrders(body.po);

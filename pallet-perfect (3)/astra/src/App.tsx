@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import ShopLayout, { shopOrigin } from './components/ShopLayout';
 import { PackingDashboard } from './components/PackingDashboard';
 import { AdminPanel } from './components/AdminPanel';
 import { 
@@ -32,7 +33,14 @@ function packingConstraints(source: SOSConfig): SOSConfig {
   return { maxPalletHeight, minSupportOverlap, maxPalletWidth, maxPalletLength };
 }
 
+const shopMode = new URLSearchParams(location.search).get('forgeflow');
 export default function App() {
+  if (shopMode === 'display') return <ShopLayout/>;
+  return <Warehouse/>;
+}
+
+function Warehouse() {
+  const [catalogSent,setCatalogSent] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(true);
@@ -124,6 +132,23 @@ export default function App() {
         <p className="text-slate-500 font-black uppercase text-[10px] tracking-widest animate-pulse">Synchronizing Libraries...</p>
       </div>
     );
+  }
+
+  if (shopMode === 'catalog') {
+    return <main className="mx-auto max-w-xl space-y-5 p-8 text-slate-900">
+      <h1 className="text-2xl font-bold">ForgeFlow packing catalog</h1>
+      <p>{boxLibrary.length} SKUs · {standardBoxLibrary.length} bulk box sizes · {palletLibrary.length} pallet sizes</p>
+      <p>Send the warehouse dimensions, weights and packing limits from this terminal to ForgeFlow for review.</p>
+      <button className="rounded-xl bg-teal-800 px-5 py-3 font-bold text-white" onClick={()=>{
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({type:'forgeflow.catalog.v1', catalog:{
+            boxes:boxLibrary, cartons:standardBoxLibrary, bases:palletLibrary, config:packingConstraints(sosConfig)
+          }},shopOrigin);
+          setCatalogSent(true);
+        }
+      }}>{catalogSent?'Send again':'Send catalog to ForgeFlow'}</button>
+      {catalogSent && <p role="status">Review the catalog in ForgeFlow and confirm to save it.</p>}
+    </main>;
   }
 
   return (

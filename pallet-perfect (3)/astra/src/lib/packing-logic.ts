@@ -1,5 +1,5 @@
 import type { Box, Dimensions, PackedItem, Pallet, PalletBase, StandardBox } from '../types';
-import { BUFFER, OVERHANG_GRACE } from '../../../src/constants';
+import { BUFFER, OVERHANG_GRACE } from '../../../src/constants.js';
 
 type Carton = Box | StandardBox;
 type Base = Dimensions | PalletBase;

@@ -3,6 +3,9 @@
     "api/extract.ts": {
       "maxDuration": 60
     },
+    "api/forgeflow.ts": {
+      "maxDuration": 60
+    },
     "api/sos.js": {
       "maxDuration": 60
     }
