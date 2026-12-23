@@ -17,7 +17,9 @@ export async function sosGet(path, query) {
     const message = String(payload?.message || payload?.error_description || '');
     if (response.status === 429 || /throttl|rate.limit/i.test(message)) {
       if (attempt < 3) {
-        await pause(Math.max((attempt + 1) * 750, Math.min(Number(response.headers.get('retry-after')) || 0, 3) * 1000));
+        const retryAfter = Number(response.headers.get('retry-after')) || 0;
+        if (retryAfter > 8) throw new RequestError(429, 'SOS_BUSY', 'SOS is busy. Try again in ' + retryAfter + ' seconds.');
+        await pause(Math.max((attempt + 1) * 750, retryAfter * 1000) + Math.random() * 350);
         continue;
       }
       throw new RequestError(429, 'SOS_BUSY', 'SOS is receiving too many requests. Try the PO again in a moment.');

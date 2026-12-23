@@ -72,19 +72,16 @@ export async function editRecord(name, edit) {
   throw new RequestError(503, 'SOS_BUSY', 'Another lookup is using the connection. Try again in a moment.');
 }
 
+// Reserve before awaiting so concurrent lookups on this instance queue in order.
+// Other instances also obey SOS rate-limit responses in sosGet. Reading an order
+// must never rewrite the OAuth record just to reserve a request slot.
 let localNextRequest = 0;
 export async function waitForSlot() {
-  let slot;
-  if (vaultReady()) {
-    const record = await editRecord('request-window', current => {
-      const reserved = Math.max(Date.now(), current.next || 0);
-      if (reserved > Date.now() + 5500) throw new RequestError(429, 'SOS_BUSY', 'Several orders are being looked up. Try again in a moment.');
-      return {next: reserved + 650};
-    });
-    slot = record.next - 650;
-  } else {
-    slot = Math.max(Date.now(), localNextRequest);
-    localNextRequest = slot + 650;
+  const now = Date.now();
+  const slot = Math.max(now, localNextRequest);
+  if (slot > now + 5500) {
+    throw new RequestError(429, 'SOS_BUSY', 'Several orders are being looked up. Try again in a moment.');
   }
-  if (slot > Date.now()) await pause(slot - Date.now());
+  localNextRequest = slot + 650;
+  if (slot > now) await pause(slot - now);
 }
