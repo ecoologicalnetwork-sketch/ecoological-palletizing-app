@@ -21,7 +21,6 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
 </style>
 <style>
 .card.dragover{background:#eff6ff!important;outline:2px dashed #60a5fa;outline-offset:-7px;transform:translateY(-1px)}
-.dropHint{font-size:11px;color:#94a3b8;margin-top:5px}
 .readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:10px;margin-bottom:12px}
 .positionCard{background:#fff;border:1px solid var(--line);border-left:4px solid var(--a);border-radius:10px}
 .positionCard.b{border-left-color:var(--b)}
@@ -63,19 +62,33 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
   </div>
   <div class="loaders">
     <div class="card a" id="dropA">
-      <div class="fileRow"><strong>Program A — Primary</strong><label class="fileBtn">Choose file<input id="fa" type="file" accept=".nc,.tap,.gcode,.txt,.sub,*/*"></label><button id="clearA" class="clearBtn" disabled aria-label="Clear Program A">Clear file</button><label class="toggle"><input id="showA" type="checkbox" checked aria-label="Program A file visible">File Visible</label><span id="na" class="filename" aria-live="polite">No file loaded</span></div>
-      <div id="saMeta" class="stats">0 motion points</div><div class="dropHint">Drag &amp; drop a G-code program anywhere on this panel.</div>
+      <div class="programHead">
+        <strong>Program A — Primary</strong>
+        <label class="toggle"><input id="showA" type="checkbox" checked aria-label="Program A file visible">File Visible</label>
+      </div>
+      <div class="fileRow">
+        <label class="fileBtn">Choose file<input id="fa" type="file" accept=".nc,.tap,.gcode,.txt,.sub,*/*"></label>
+        <div class="fileInfo" aria-live="polite">
+          <div id="na" class="filename">No file loaded</div>
+          <div id="saMeta" class="stats">0 motion points</div>
+        </div>
+        <button id="clearA" class="clearBtn" disabled aria-label="Clear Program A">Clear file</button>
+      </div>
     </div>
     <div class="card b" id="dropB">
-      <div class="fileRow">
+      <div class="programHead">
         <strong>Program B — Comparison</strong>
         <button id="useBAsPrimary" type="button" disabled title="Copy Program B into Program A for editing">Use B as Primary</button>
-        <label class="fileBtn">Choose file<input id="fb" type="file" accept=".nc,.tap,.gcode,.txt,.sub,*/*"></label>
-        <button id="clearB" class="clearBtn" disabled aria-label="Clear Program B">Clear file</button>
         <label class="toggle"><input id="showB" type="checkbox" checked aria-label="Program B file visible">File Visible</label>
-        <span id="nb" class="filename">No file loaded</span>
       </div>
-      <div id="sbMeta" class="stats">0 motion points</div><div class="dropHint">Drag &amp; drop a G-code program anywhere on this panel.</div>
+      <div class="fileRow">
+        <label class="fileBtn">Choose file<input id="fb" type="file" accept=".nc,.tap,.gcode,.txt,.sub,*/*"></label>
+        <div class="fileInfo" aria-live="polite">
+          <div id="nb" class="filename">No file loaded</div>
+          <div id="sbMeta" class="stats">0 motion points</div>
+        </div>
+        <button id="clearB" class="clearBtn" disabled aria-label="Clear Program B">Clear file</button>
+      </div>
     </div>
   </div>
   <div class="toolbar">

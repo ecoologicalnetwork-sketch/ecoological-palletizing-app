@@ -18,7 +18,17 @@
 .editDiff{max-height:220px;overflow:auto}.editIntent{margin:12px 0}.editIntent label{font-size:12px;display:block;margin-bottom:5px}.editIntent textarea{min-height:65px;font:13px system-ui}
 .timelineTop,.miniControls{flex-wrap:wrap}.editPanel :focus-visible,.directEditor :focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
 .loaders .card{min-width:0}
-.fileRow .filename{flex-basis:100%;max-width:100%}
+.programHead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-height:34px;margin-bottom:8px}
+.programHead .toggle{margin-left:auto}
+.fileRow .fileBtn{font-size:14px}
+.fileInfo{flex:1;min-width:0}
+.fileInfo .filename{max-width:none;color:var(--ink);font-size:13px;white-space:normal;overflow-wrap:anywhere}
+.fileInfo .stats{margin-top:2px}
+@media(max-width:490px){
+  .fileInfo{order:1;flex-basis:100%}
+  .fileRow .clearBtn{margin-left:auto}
+  #useBAsPrimary{order:1}
+}
 #useBAsPrimary{border:1px solid #bfdbfe;border-radius:8px;background:#eff6ff;color:#1d4ed8;padding:7px 10px;font:600 13px system-ui;cursor:pointer}
 #useBAsPrimary:hover:enabled{background:#dbeafe;border-color:#60a5fa}
 #useBAsPrimary:disabled{background:#f8fafc;border-color:var(--line);color:var(--muted);cursor:default}
