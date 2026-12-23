@@ -1,4 +1,4 @@
-import React, { Suspense, useMemo, useState, useEffect } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, Environment, Grid, PivotControls, Html } from '@react-three/drei';
 import * as THREE from 'three';
@@ -51,6 +51,7 @@ interface Pallet3DProps {
   landmarksVisible?: boolean;
   maxPalletHeight?: number;
   showFullBuild?: boolean;
+  focusOnLoad?: boolean;
 }
 
 const LANDMARKS = [
@@ -148,7 +149,7 @@ const WarehouseEnvironment = () => {
   );
 };
 
-export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true, maxPalletHeight = 92, showFullBuild = false }: Pallet3DProps) => {
+export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true, maxPalletHeight = 92, showFullBuild = false, focusOnLoad = false }: Pallet3DProps) => {
   const controlsRef = useRef<any>(null);
   
   // Calculate spacing and positions
@@ -162,14 +163,17 @@ export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true
     });
   }, [pallets]);
 
-  // Center the view on the active pallet
-  useEffect(() => {
-    if (controlsRef.current && palletLayouts[activePalletIdx]) {
-      const { xPos } = palletLayouts[activePalletIdx];
-      controlsRef.current.target.set(xPos, 20, 0);
-      controlsRef.current.update();
-    }
-  }, [activePalletIdx, palletLayouts]);
+  const { xPos, pallet: activePallet } = palletLayouts[activePalletIdx];
+  const { length, width, height } = activePallet.dimensions;
+  const loadHeight = activePallet.items.reduce((top, item) =>
+    Math.max(top, item.position.z + item.dimensions.height), height);
+  const centerY = focusOnLoad ? loadHeight / 2 : 20;
+  // Fit the deck and the planned stack. Keep the camera steady as the count changes.
+  const offset = 0.9 * (Math.hypot(length, width) + loadHeight);
+  const center = useMemo<[number, number, number]>(() => [xPos, centerY, 0], [xPos, centerY]);
+  const cameraStart = useMemo<[number, number, number]>(() => focusOnLoad
+    ? [xPos + offset, centerY + offset * 0.8, offset]
+    : [180, 120, 180], [focusOnLoad, xPos, offset, centerY]);
 
   const handleZoom = (delta: number) => {
     if (!controlsRef.current) return;
@@ -178,7 +182,8 @@ export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true
     const target = controls.target;
     const direction = new THREE.Vector3().subVectors(camera.position, target).normalize();
     const distance = camera.position.distanceTo(target);
-    const newDistance = Math.max(50, Math.min(1000, distance + delta));
+    const step = focusOnLoad ? Math.sign(delta) * distance * 0.2 : delta;
+    const newDistance = Math.max(50, Math.min(1000, distance + step));
     
     camera.position.copy(target).add(direction.multiplyScalar(newDistance));
     controls.update();
@@ -188,20 +193,21 @@ export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true
     if (!controlsRef.current) return;
     const controls = controlsRef.current;
     const camera = controls.object;
-    const activeLayout = palletLayouts[activePalletIdx];
-    camera.position.set(activeLayout.xPos + 180, 120, 180);
-    controls.target.set(activeLayout.xPos, 20, 0);
+    if (focusOnLoad) camera.position.set(...cameraStart);
+    else camera.position.set(xPos + 180, 120, 180);
+    controls.target.set(...center);
     controls.update();
   };
 
-  const activePallet = pallets[activePalletIdx];
+  const loaded = activePallet.items.filter(item => item.isScanned).length;
 
   return (
     <div className="w-full h-full bg-slate-100 rounded-sm overflow-hidden relative border border-slate-200">
       <Canvas shadows>
-        <PerspectiveCamera makeDefault position={[180, 120, 180]} fov={40} />
+        <PerspectiveCamera makeDefault position={cameraStart} fov={40} />
         <OrbitControls 
           ref={controlsRef}
+          target={center}
           makeDefault 
           enableZoom={true} 
           minPolarAngle={0} 
@@ -217,6 +223,7 @@ export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true
           {palletLayouts.map((layout, idx) => {
             const p = layout.pallet;
             const isCurrent = idx === activePalletIdx;
+            if (focusOnLoad && !isCurrent) return null;
             
             const currentItem = isCurrent ? p.items.find(i => !i.isScanned) : null;
             const activeZLayer = currentItem ? Math.floor(currentItem.position.z) : Infinity;
@@ -232,7 +239,7 @@ export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true
             return (
               <group key={idx} position={[layout.xPos - (p.dimensions.length / 2), 0, p.dimensions.width / 2]}>
                 {/* Identification Tag */}
-                <Html position={[p.dimensions.length / 2, 0, p.dimensions.width / 2 + 10]} center>
+                {!focusOnLoad && <Html position={[p.dimensions.length / 2, 0, p.dimensions.width / 2 + 10]} center>
                   <div className={cn(
                     "px-3 py-1.5 rounded-sm border shadow-xl flex flex-col items-center gap-1 transition-all",
                     isCurrent ? "bg-indigo-600 border-indigo-500 scale-110" : "bg-white border-slate-200 opacity-60"
@@ -243,7 +250,7 @@ export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true
                     </span>
                     {isCurrent && <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse mt-1" />}
                   </div>
-                </Html>
+                </Html>}
 
                 {/* Pallet Base */}
                 <mesh position={[p.dimensions.length / 2, p.dimensions.height / 2, -p.dimensions.width / 2]} receiveShadow>
@@ -312,7 +319,9 @@ export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true
 
       <div className="absolute top-4 left-4 flex flex-col gap-0.5 pointer-events-none select-none">
         <h3 className="text-slate-900 font-black text-xl uppercase tracking-tighter italic">{activePallet.name}</h3>
-        <p className="text-slate-400 text-[10px] font-mono uppercase tracking-widest">{activePallet.items.length} units queued • Pallet {activePalletIdx + 1} of {pallets.length}</p>
+        {focusOnLoad ? <p className="text-slate-700 text-xs font-bold">
+          {loaded} / {activePallet.items.length} {activePallet.items.length === 1 ? 'box' : 'boxes'} loaded · {length}″ × {width}″
+        </p> : <p className="text-slate-400 text-[10px] font-mono uppercase tracking-widest">{activePallet.items.length} units queued • Pallet {activePalletIdx + 1} of {pallets.length}</p>}
       </div>
 
       <div className="absolute bottom-6 right-6 bg-white shadow-xl border border-slate-200 p-4 rounded-sm text-[10px] uppercase font-mono text-slate-500 w-48 pointer-events-none select-none">
@@ -321,7 +330,7 @@ export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true
           {maxPalletHeight && maxPalletHeight < 500 ? (
             <span className={cn(
               "font-black",
-              activePallet.items.reduce((max, item) => Math.max(max, item.position.z + item.dimensions.height), 0) > (maxPalletHeight - 2) ? "text-red-500" : "text-indigo-600"
+              loadHeight > (maxPalletHeight - 2) ? "text-red-500" : "text-indigo-600"
             )}>{maxPalletHeight}" LIMIT</span>
           ) : (
             <span className="font-black text-emerald-600">UNLIMITED</span>
@@ -331,7 +340,7 @@ export const PalletViewer = ({ pallets, activePalletIdx, landmarksVisible = true
           <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
              <div 
                className="h-full bg-indigo-600 transition-all duration-1000" 
-               style={{ width: `${Math.min(100, (activePallet.items.reduce((max, item) => Math.max(max, item.position.z + item.dimensions.height), 0) / maxPalletHeight) * 100)}%` }}
+               style={{ width: `${Math.min(100, (loadHeight / maxPalletHeight) * 100)}%` }}
              />
           </div>
         )}

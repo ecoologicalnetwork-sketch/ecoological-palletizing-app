@@ -43,7 +43,7 @@ export default function ShopLayout() {
         onClick={()=>downloadManifest(pallets,reference.number,{reference})}>Download paperwork</button>
     </div>
     <div className="relative min-h-0 flex-1">
-      <PalletViewer pallets={preview} activePalletIdx={focus} showFullBuild={full} maxPalletHeight={height}/>
+      <PalletViewer focusOnLoad pallets={preview} activePalletIdx={focus} showFullBuild={full} maxPalletHeight={height}/>
     </div>
   </div>;
 }
