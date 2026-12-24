@@ -178,7 +178,13 @@
     $('openStraight').onclick=()=>openOperation('straight');$('openCurve').onclick=()=>openOperation('curve');$('openFree').onclick=()=>openOperation('free');$('freeMovement').onchange=()=>{cancelGesture();refresh();api.draw();};
     $('closeOperation').onclick=()=>{activeOperation=null;cancel();say('Section remains selected. Choose an operation or drag a point.');};
     function pickSegment(e){if(!projection||!api.showB())return null;const pts=program().pts,{x,y}=cursorPos(e),b=projection.bounds;if(api.behindFloor?.(x,y))return null;let segment=null,best=100;
-      for(let i=2;i<pts.length;i++){if(!canInsert(i))continue;const q=api.project(pts[i-1],b,canvas.clientWidth,canvas.clientHeight),r=api.project(pts[i],b,canvas.clientWidth,canvas.clientHeight),dx=r[0]-q[0],dy=r[1]-q[1],len=dx*dx+dy*dy;if(len<1e-9)continue;const t=Math.max(0,Math.min(1,((x-q[0])*dx+(y-q[1])*dy)/len)),d=(q[0]+t*dx-x)**2+(q[1]+t*dy-y)**2;if(d<best&&t>0&&t<1){best=d;segment={index:i,t};}}return segment;}
+      for(let i=2;i<pts.length;i++){
+        if(!canInsert(i))continue;
+        const {d,t}=api.closestOnMove(pts,i,x,y,b,canvas.clientWidth,canvas.clientHeight);
+        if(d<best&&t>0&&t<1){best=d;segment={index:i,t}}
+      }
+      return segment;
+    }
     function cursorPos(e){const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
     function pick(e){const {x,y}=cursorPos(e);let nearest=null,d=196;for(const p of api.hits()){if(p.index===0||!['E','A'].includes(p.key)||!p.point.editable)continue;const n=(p.x-x)**2+(p.y-y)**2;if(n<d){nearest=p;d=n;}}return nearest;}
     const pointMenu=document.createElement('div');pointMenu.className='pointContextMenu';pointMenu.hidden=true;pointMenu.setAttribute('role','menu');document.body.append(pointMenu);
@@ -187,7 +193,7 @@
     canvas.addEventListener('contextmenu',e=>{e.preventDefault();if(pending||gesture){say('Finish the preview or drag first.',true);return;}if(!program().pts.length)api.copyA();if(!projection||!api.showB())return;
       const pts=program().pts,{x,y}=cursorPos(e),b=projection.bounds,W=canvas.clientWidth,H=canvas.clientHeight;if(api.behindFloor?.(x,y)){hidePointMenu();return}let near=null,dist=12*12,segment=null,best=10*10;
       for(let i=1;i<pts.length;i++){if(!pts[i].editable)continue;const q=api.project(pts[i],b,W,H);if(api.behindFloor?.(...q))continue;const d=(q[0]-x)**2+(q[1]-y)**2;if(d<=dist){near=i;dist=d;}}
-      if(near===null)for(let i=2;i<pts.length;i++){const a=pts[i-1],c=pts[i];if(!a.editable||!c.editable||a.section!==c.section||a.type!==c.type)continue;const q=api.project(a,b,W,H),r=api.project(c,b,W,H),dx=r[0]-q[0],dy=r[1]-q[1],len=dx*dx+dy*dy;if(len<1e-9)continue;const t=Math.max(0,Math.min(1,((x-q[0])*dx+(y-q[1])*dy)/len)),d=(q[0]+t*dx-x)**2+(q[1]+t*dy-y)**2;if(d<best){best=d;segment={index:i,t};}}
+      if(near===null)segment=pickSegment(e);
       if(near===null&&!segment){hidePointMenu();return;}pointMenu.replaceChildren();
       const title=document.createElement('div');title.textContent=near!==null?'Point E'+near+' (snapped)':'Between E'+(segment.index-1)+' and E'+segment.index;pointMenu.append(title);
       function action(label,disabled,run){const button=document.createElement('button');button.textContent=label;button.disabled=disabled;button.setAttribute('role','menuitem');button.onclick=()=>{hidePointMenu();attempt(run);};pointMenu.append(button);}
@@ -202,10 +208,13 @@
     function checkTopology(next){if(pending||gesture)throw new Error('Finish the preview or drag first.');const a=api.getA();CncIO.exportProgram(a.sourceText,a.pts,next);}
     function insertAt(index,t){
       if(!canInsert(index))throw new Error('Select a point with a following linear segment in the same cutting section.');
-      const before=clone(program().pts),next=CncEdit.insertPoint(before,index,t,crypto.randomUUID());checkTopology(next);
+      const before=clone(program().pts),next=CncEdit.insertPoint(before,index,t,crypto.randomUUID());
+      const curve=api.previewCurve(before,index);
+      if(curve)Object.assign(next[index],api.curveAt(curve,t));
+      checkTopology(next);
       undo.push(before);redo=[];if(startPin!==null&&startPin>=index)startPin++;if(endPin!==null&&endPin>=index)endPin++;
       $('rangeStart').value=startPin??'';$('rangeEnd').value=endPin??'';api.setPoints(next);choose(index);api.draw();api.readouts();
-      say(`Point added ${fmt(t*100)}% along the segment. XYZ and B/C interpolate between its neighbors; the new point is selected and editable.`);return index;
+      say(`Point added ${fmt(t*100)}% along the segment. ${curve?'XYZ follows the estimated spline. B/C interpolate between neighbors.':'XYZ and B/C interpolate between neighbors.'}`);return index;
     }
     function removePoints(indices){
       if(indices.some(i=>!canDelete(i)))throw new Error('Keep locked endpoints and section boundaries. Clear pins to delete a pinned interior point.');
@@ -264,15 +273,15 @@
     $('copyRequest').onclick=async()=>{try{await navigator.clipboard.writeText($('requestText').value);say('Request copied.');}catch{$('requestText').focus();$('requestText').select();say('Copy the selected request text.');}};
     $('downloadPlan').onclick=()=>attempt(()=>{const data=plan(),url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=(data.file||'program')+'.edit-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);say('Edit plan downloaded. Original G-code unchanged.');});
     function overlay(ctx,b,W,H){
-      projection={bounds:b};if(hoverSegment){const h=hoverSegment,a=program().pts[h.index-1],c=program().pts[h.index],p={x:a.x+(c.x-a.x)*h.t,y:a.y+(c.y-a.y)*h.t,z:a.z+(c.z-a.z)*h.t},q=api.project(p,b,W,H);ctx.save();ctx.strokeStyle='#9333ea';ctx.lineWidth=2;ctx.beginPath();ctx.arc(q[0],q[1],7,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(q[0]-11,q[1]);ctx.lineTo(q[0]+11,q[1]);ctx.moveTo(q[0],q[1]-11);ctx.lineTo(q[0],q[1]+11);ctx.stroke();ctx.restore();} $('selectionBadge').hidden=!selected||!program().pts[selected]||!api.showB();if(!api.showB())return;const pts=program().pts;ctx.save();
-      if(startPin!==null&&endPin!==null){ctx.strokeStyle='#d97706';ctx.lineWidth=5;ctx.globalAlpha=.5;ctx.beginPath();for(let i=Math.min(startPin,endPin)+1;i<=Math.max(startPin,endPin);i++){ctx.moveTo(...api.project(pts[i-1],b,W,H));ctx.lineTo(...api.project(pts[i],b,W,H));}ctx.stroke();ctx.globalAlpha=1;}
-      if(pending){ctx.strokeStyle='#0f766e';ctx.lineWidth=3;ctx.setLineDash([7,4]);ctx.beginPath();for(let i=1;i<pending.pts.length;i++){if(pending.pts[i].type==='rapid'&&!api.showRapid())continue;ctx.moveTo(...api.project(pending.pts[i-1],b,W,H));ctx.lineTo(...api.project(pending.pts[i],b,W,H));}ctx.stroke();ctx.setLineDash([]);}
+      projection={bounds:b};if(hoverSegment){const h=hoverSegment,a=program().pts[h.index-1],c=program().pts[h.index],curve=api.previewCurve(program().pts,h.index),p=curve?api.curveAt(curve,h.t):{x:a.x+(c.x-a.x)*h.t,y:a.y+(c.y-a.y)*h.t,z:a.z+(c.z-a.z)*h.t},q=api.project(p,b,W,H);ctx.save();ctx.strokeStyle='#9333ea';ctx.lineWidth=2;ctx.beginPath();ctx.arc(q[0],q[1],7,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(q[0]-11,q[1]);ctx.lineTo(q[0]+11,q[1]);ctx.moveTo(q[0],q[1]-11);ctx.lineTo(q[0],q[1]+11);ctx.stroke();ctx.restore();} $('selectionBadge').hidden=!selected||!program().pts[selected]||!api.showB();if(!api.showB())return;const pts=program().pts;ctx.save();
+      if(startPin!==null&&endPin!==null){ctx.strokeStyle='#d97706';ctx.lineWidth=5;ctx.globalAlpha=.5;ctx.beginPath();for(let i=Math.min(startPin,endPin)+1;i<=Math.max(startPin,endPin);i++){api.traceMove(ctx,pts,i,b,W,H);}ctx.stroke();ctx.globalAlpha=1;}
+      if(pending){ctx.strokeStyle='#0f766e';ctx.lineWidth=3;ctx.setLineDash([7,4]);ctx.beginPath();for(let i=1;i<pending.pts.length;i++){if(pending.pts[i].type==='rapid'&&!api.showRapid())continue;api.traceMove(ctx,pending.pts,i,b,W,H);}ctx.stroke();ctx.setLineDash([]);}
       for(const [i,label,color]of [[startPin,'START','#b45309'],[endPin,'END','#9333ea']])if(i!==null&&pts[i]){const q=api.project(pts[i],b,W,H);ctx.fillStyle='#fff';ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.rect(q[0]-10,q[1]-10,20,20);ctx.fill();ctx.stroke();ctx.font='bold 13px system-ui';ctx.fillStyle=color;ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeText(`${label} E${i}`,q[0]+16,q[1]-16);ctx.fillText(`${label} E${i}`,q[0]+16,q[1]-16);}
       if(selected>0&&pts[selected]){const p=(pending?pending.pts:pts)[selected],q=api.project(p,b,W,H);ctx.strokeStyle='#0f766e';ctx.lineWidth=3;ctx.beginPath();ctx.arc(...q,16,0,Math.PI*2);ctx.stroke();
         if(![startPin,endPin].includes(selected)||(activeOperation==='free'&&$('freeMovement').value==='shift')){let n;try{n=dragVector(p)}catch{ctx.restore();return}const span=Math.max(1,b.xmax-b.xmin,b.ymax-b.ymin,b.zmax-b.zmin),t=span*.005,r=api.project({x:p.x+n.x*t,y:p.y+n.y*t,z:p.z+n.z*t},b,W,H),dx=r[0]-q[0],dy=r[1]-q[1],len=Math.hypot(dx,dy);if(len>.02){const ux=dx/len,uy=dy/len;ctx.setLineDash([5,4]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q[0]-ux*68,q[1]-uy*68);ctx.lineTo(q[0]+ux*68,q[1]+uy*68);ctx.stroke();ctx.setLineDash([]);for(const s of [-1,1]){const x=q[0]+ux*68*s,y=q[1]+uy*68*s;ctx.beginPath();ctx.moveTo(x-ux*9*s-uy*5,y-uy*9*s+ux*5);ctx.lineTo(x,y);ctx.lineTo(x-ux*9*s+uy*5,y-uy*9*s-ux*5);ctx.stroke();}}}
       }ctx.restore();
     }
-    reset();syncZoom();return {reset,refresh,syncZoom,syncOrbit,passSelection,overlay,pointerDown,pointerMove,pointerUp,cancelGesture,frozenBounds:()=>gesture?.bounds,hasChanges:()=>!!pending||!!gesture||CncEdit.changes(base,program().pts).length>0};
+    reset();syncZoom();return {reset,refresh,syncZoom,syncOrbit,passSelection,overlay,pointerDown,pointerMove,pointerUp,cancelGesture,selectSplit:i=>{if(pending||gesture){say("Finish the edit before jumping to a split.",true);return}choose(i)},frozenBounds:()=>gesture?.bounds,hasChanges:()=>!!pending||!!gesture||CncEdit.changes(base,program().pts).length>0};
   };
 })();
 

@@ -18,6 +18,21 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
 .timeline{padding:12px;border-top:1px solid var(--line);background:#fff}.timelineTop{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:8px}.timeline label{font-size:13px;font-weight:650}.timeline .readout{font-size:12px;color:var(--muted)}input[type=range]{width:100%}.miniControls{display:flex;gap:8px;align-items:center}.miniControls button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;cursor:pointer}
 .footerMeta{display:flex;gap:18px;flex-wrap:wrap;padding:10px 2px;color:var(--muted);font-size:12px}.kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#e2e8f0;border-radius:5px;padding:1px 5px;color:#334155}
 @media(max-width:800px){.loaders{grid-template-columns:1fr}.topbar{flex-direction:column}.privacy{align-self:stretch}.filename{max-width:260px}#viewer{height:520px}}
+.toolPanel{border-top:1px solid var(--line);margin-top:10px;padding-top:8px;font-size:13px}
+.toolPanel summary{color:var(--accent);font-weight:650;cursor:pointer}
+.toolRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-top:10px}
+.toolRow input,.toolRow button{font:inherit;color:var(--ink);border:1px solid #b8c6d6;border-radius:7px;background:white;padding:6px 8px}
+.toolRow input{width:92px}.toolRow button{cursor:pointer}.toolRow input[aria-invalid=true]{border-color:#b45309}
+.toolRow span{flex-basis:100%;font-size:12px;line-height:1.4;color:#526177}
+.previewInfo{display:flex;gap:6px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:7px 12px;color:#85400e;background:#fffbeb;border-bottom:1px solid #fde4b7;font:12px/1.45 system-ui}
+.previewInfo label:not([hidden]){display:flex;align-items:center;gap:5px;font-weight:600;cursor:pointer;flex-wrap:wrap}
+.previewInfo input{accent-color:#b45309}
+#unmodeled:not(:empty){display:block}
+
+#moveInfo:not([hidden]){display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 12px;align-items:center;color:#334155;background:#f8fafc;border-top:1px solid var(--line);font:12px/1.45 system-ui}
+#moveCodes{flex:1 1 300px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#jumpSplit{padding:6px 9px;border-radius:7px;border:1px solid var(--line);background:white;color:#0f766e;font:600 12px system-ui;cursor:pointer}
+#jumpSplit:disabled{color:#64748b;cursor:default}
 </style>
 <style>
 .card.dragover{background:#eff6ff!important;outline:2px dashed #60a5fa;outline-offset:-7px;transform:translateY(-1px)}
@@ -49,7 +64,7 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
 <script src="gcode-io.js"></script>
 <script src="navigation.js"></script>
 <script src="edit-core.js"></script>
-<script src="direct-editor.js"></script>
+<script src="direct-editor.js?preview=2"></script>
 </head>
 <body>
 <div class="app">
@@ -74,6 +89,7 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
         </div>
         <button id="clearA" class="clearBtn" disabled aria-label="Clear Program A">Clear file</button>
       </div>
+      <details class="toolPanel" id="toolsA" hidden></details>
     </div>
     <div class="card b" id="dropB">
       <div class="programHead">
@@ -89,12 +105,13 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
         </div>
         <button id="clearB" class="clearBtn" disabled aria-label="Clear Program B">Clear file</button>
       </div>
+      <details class="toolPanel" id="toolsB" hidden></details>
     </div>
   </div>
   <div class="toolbar">
     <button data-view="3d" class="active">3D</button><button data-view="xy">Top XY</button><button data-view="xz">Side XZ</button><button data-view="yz">End YZ</button><span class="sep"></span>
     <label class="toggle"><input id="showE" type="checkbox" checked><span class="legendDot" style="background:#9333ea"></span> Edited A</label><label class="toggle"><input id="showPoints" type="checkbox" checked> Point dots</label><label class="toggle"><input id="showRapid" type="checkbox"> Rapid moves</label>
-    <span class="sep"></span><label class="toggle"><input id="showCutter" type="checkbox" checked> Cutter · ¼″ × 2½″</label><label class="toggle">Unspecified units <select id="cutterUnits"><option value="in">Inches</option><option value="mm">Millimeters</option></select></label><span class="sep"></span><button id="fitBtn">Fit all</button><button id="reset3dBtn">Reset 3D</button><label class="toggle">Line width <select id="lineWidth"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <span class="sep"></span><label class="toggle"><input id="showCutter" type="checkbox" checked> Cutter</label><label class="toggle">Unspecified units <select id="cutterUnits"><option value="in">Inches</option><option value="mm">Millimeters</option></select></label><span class="sep"></span><button id="fitBtn">Fit all</button><button id="reset3dBtn">Reset 3D</button><label class="toggle">Line width <select id="lineWidth"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
   </div>
   <div class="readouts">
     <details class="positionCard a">
@@ -114,7 +131,12 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
     </details>
   </div>
   <div class="viewerWrap">
+    <div class="previewInfo">
+      <div><strong>Approximate preview</strong> · Programmed XYZ only. G05 curves are estimates. Offsets, macros and G09 are not applied.<span id="unmodeled"></span></div>
+      <label id="markLegend" hidden><input type="checkbox" id="splineMarks" checked> Spline markers · ○ Start &nbsp; □ End &nbsp; ◇ Split</label>
+    </div>
     <canvas id="viewer"></canvas><div id="pointTooltip" role="tooltip" hidden></div>
+    <div id="moveInfo" hidden><strong id="moveLabel"></strong><span id="moveCodes" title="Last commands in source order, without executing macros"></span><button type="button" id="jumpSplit">Next split</button></div>
     <div class="timeline"><div class="timelineTop"><label>Program position</label><div class="miniControls"><button id="prevBtn" aria-label="Previous point" title="Click for one point; hold to repeat">◀ Point</button><button id="nextBtn" aria-label="Next point" title="Click for one point; hold to repeat">Point ▶</button><button id="playBtn">▶ Play</button><button id="endBtn">End</button><span id="positionReadout" class="readout">100%</span></div></div><input id="progress" type="range" min="0" max="1" value="0" step="any" aria-label="Program position" /></div>
   </div>
   <div class="footerMeta"><span>3D: drag to rotate · wheel to zoom · <span class="kbd">Shift</span> + drag to pan</span><span>2D: drag to pan · wheel to zoom</span><span id="cutterNote">Thermwood B/C cutter · B=0 points down · Tip at programmed XYZ · Machine/tool offsets and macros are not simulated</span><span id="boundsText">Load one or both programs.</span></div>
@@ -130,7 +152,240 @@ let underside=false;
 let A=emptyProgram(),B=emptyProgram(),E=emptyProgram(),showE=true,view='3d',progress=0,showA=true,showB=true,showRapid=false,showPoints=true,lineWidth=2,scale=1,panX=0,panY=0,tilt=0.92,yaw=HOME_YAW,roll=0,dragging=false,lastX=0,lastY=0,playing=false,playRAF=0,lastPlay=0;
 function emptyProgram(){return{name:'',pts:[],axesUsed:new Set(),unitLabel:'program units'}}
 function stripComments(line){let out='',depth=0;for(const ch of line){if(ch==='('){depth++;continue}if(ch===')'){depth=Math.max(0,depth-1);continue}if(depth===0){if(ch===';')break;out+=ch}}return out}
-function parseGcode(text){return CncNav.markPositioning(CncIO.parse(text))}
+function parseGcode(text){
+  const parsed=CncNav.markPositioning(CncIO.parse(text));
+  tagSplines(parsed);recordCommands(parsed);
+  return parsed;
+}
+// Preview metadata only. Source coordinates and exported code stay untouched.
+function inches(value){
+  const match=value.trim().match(/^(\d*\.?\d+)(?:\s*\/\s*(\d+))?\s*("|″|in(?:ch(?:es)?)?|mm)?$/i);
+  if(!match)return null;
+  const n=Number(match[1])/Number(match[2]??1)/(/^mm$/i.test(match[3])?25.4:1);
+  return n>0&&Number.isFinite(n*25.4)?n:null;
+}
+function previewSetup(parsed){
+  const declarations=new Map(), flags=new Set();
+  for(const {raw,code,gs} of parsed.blocks){
+    // Only accept explicit end mill annotations with both units and length.
+    const m=raw.match(/^\s*\(\s*T\s*(\d+)\s*=\s*([\d./\s]+(?:"|″|in\b|mm\b))\s*END\s*MILL\s*,?\s*MEASURED\s+AT\s+([\d./\s]+(?:"|″|in\b|mm\b))\s*\)\s*$/i);
+    if(m){
+      const id=Number(m[1]),d=inches(m[2]),l=inches(m[3]);
+      declarations.set(id,!declarations.has(id)&&d&&l?{d,l}:null);
+    }
+    if(/^\s*%/.test(code))continue;
+    if(gs.includes(52)){
+      const fixture=code.match(/G0*52\s*L\s*(\d+)/i);
+      flags.add(fixture?'G52 L'+fixture[1]:'G52');
+    }
+    if(gs.includes(48.1))flags.add('G48.1 TCP');
+    if(gs.some(g=>g===5||g===6))flags.add('G05/G06');
+    const adj=code.match(/\[\s*ADJLEN\s*,\s*([+-]?[\d.]+)\s*\]/i);
+    if(adj)flags.add('ADJLEN '+adj[1]);
+    if(gs.includes(92))flags.add('G92');
+  }
+  const tools=new Map();
+  for(const p of parsed.pts.slice(1)){
+    const id=p.displayTool?Number(p.displayTool):null;
+    if(tools.has(id))continue;
+    const detected=declarations.get(id);
+    tools.set(id,{detected,d:detected?.d??null,l:detected?.l??null,manual:false});
+  }
+  return {tools,flags:[...flags]};
+}
+function renderTools(program,key){
+  const box=$('tools'+key);
+  box.replaceChildren();
+  box.hidden=!program.preview?.tools.size;
+  if(box.hidden){box.open=false;return}
+  const summary=document.createElement('summary');
+  box.append(summary);
+  const entries=[...program.preview.tools];
+  const name=id=>id===null?'No T code':'T'+id;
+  const format=n=>Number(n.toPrecision(8));
+  function describe(){
+    summary.textContent='Cutter · '+entries.map(([id,t])=>name(id)+' '+(t.d&&t.l?'Ø '+format(t.d)+' × '+format(t.l)+' in · '+(t.manual?'manual':'header'):'hidden · set dimensions')).join(' / ');
+  }
+  for(const [id,t] of entries){
+    const row=document.createElement('div');
+    row.className='toolRow';
+    row.innerHTML='<strong></strong><label>Diameter <input type="text" placeholder="3/16" autocomplete="off"></label><label>Length <input type="text" placeholder="3" autocomplete="off"></label><button type="button">Reset</button><span role="status"></span>';
+    row.querySelector('strong').textContent=name(id);
+    const [diameter,length]=row.querySelectorAll('input');
+    const note=row.querySelector('span');
+    function show(){
+      diameter.value=t.d?format(t.d):'';
+      length.value=t.l?format(t.l):'';
+    }
+    function refresh(){
+      const valid=t.d&&t.l;
+      note.textContent=(valid?(t.manual?'Manual preview. ':'Header measurement. '):'Cutter hidden. Enter both positive values. ')+'Use inches, fractions or a mm suffix. Length runs from the tip along the tool axis. Preview only.';
+      diameter.setAttribute('aria-invalid',String(!t.d));
+      length.setAttribute('aria-invalid',String(!t.l));
+      describe();
+    }
+    for(const input of [diameter,length]){
+      input.setAttribute('aria-label','Program '+key+' '+name(id)+' '+input.parentNode.textContent.trim());
+      input.oninput=()=>{
+        t.d=inches(diameter.value);t.l=inches(length.value);t.manual=true;
+        refresh();draw();
+      };
+    }
+    row.querySelector('button').onclick=()=>{
+      t.d=t.detected?.d??null;t.l=t.detected?.l??null;t.manual=false;
+      show();refresh();draw();
+    };
+    box.append(row);show();refresh();
+  }
+}
+function refreshPreview(){
+  renderTools(A,'A');renderTools(B,'B');
+  $('markLegend').hidden=![A,B].some(p=>p.preview?.flags.includes('G05/G06'));
+  $('unmodeled').textContent=[[A,'A'],[B,'B']].filter(([p])=>p.preview?.flags.length)
+    .map(([p,k])=>k+' · '+p.preview.flags.join(', ')).join('  /  ');
+}
+// Tag spline moves using source markers. Do not synthesize machine moves.
+function tagSplines(parsed){
+  let active=null,index=0;
+  for(const block of parsed.blocks){
+    if(/^\s*%/.test(block.code))continue;
+    if(block.gs.includes(5))active={start:block.line,end:null,valid:true};
+    if(active&&((block.move&&block.motion!==1)||block.gs.some(g=>![1,5,6].includes(g))||/\[|M\s*\d/i.test(block.code)))active.valid=false;
+    if(block.move)parsed.pts[++index].spline=active;
+    if(block.gs.includes(6)){
+      if(active)active.end=block.line;
+      active=null;
+    }
+  }
+}
+function splineMark(pts,i){
+  const here=pts[i]?.spline,next=pts[i+1]?.spline;
+  if(here?.start===next?.start)return '';
+  if(here?.end&&next)return 'split';
+  if(next)return 'start';
+  return here?.end?'end':'';
+}
+function describeSpline(pts,i){
+  const here=pts[i]?.spline,next=pts[i+1]?.spline;
+  switch(splineMark(pts,i)){
+    case 'split':return 'Spline split · G06 line '+here.end+' → G05 line '+next.start;
+    case 'start':return 'Spline starts · G05 line '+next.start;
+    case 'end':return 'Spline ends · G06 line '+here.end;
+    default:return here?'Spline · G05 line '+here.start+(here.end?' to G06 line '+here.end:' · missing G06'):'';
+  }
+}
+function drawSplineMarks(pts,screen,key,pass){
+  if(!$('splineMarks').checked)return;
+  if(pass&&key!==(showE?'E':'A'))return;
+  ctx.save();
+  for(let i=1;i<pts.length;i++){
+    const mark=splineMark(pts,i);
+    if(!mark)continue;
+    if(pass&&(key==='E'?(i<pass.span[0]-1||i>pass.span[1]):(pts[i].line<pass.firstLine||pts[i].line>pass.lastLine)))continue;
+    const {x,y}=screen[i];
+    ctx.beginPath();
+    if(mark==='split'){
+      ctx.moveTo(x,y-8);ctx.lineTo(x+8,y);ctx.lineTo(x,y+8);ctx.lineTo(x-8,y);ctx.closePath();
+    }else if(mark==='start')ctx.arc(x,y,5,0,Math.PI*2);
+    else ctx.rect(x-5,y-5,10,10);
+    ctx.lineWidth=4;ctx.strokeStyle='white';ctx.stroke();
+    ctx.lineWidth=2;ctx.strokeStyle='#b45309';ctx.stroke();
+  }
+  ctx.restore();
+}
+$('splineMarks').onchange=()=>{draw();updatePositionReadouts()};
+// Display-only centripetal Catmull-Rom interpolation in XYZ.
+// Each G05 group owns its tangents. Never blend across a split or a rapid.
+function previewCurve(pts,i){
+  const a=pts[i-1],b=pts[i],group=b?.spline;
+  if(!group?.end||!group.valid||b.type!=='feed'||!a||a.type==='start')return null;
+  const same=p=>p?.spline?.start===group.start&&p.type==='feed'&&p.unitLabel===b.unitLabel&&p.displayTool===b.displayTool;
+  const prev=i>2&&same(a)?pts[i-2]:null,next=same(pts[i+1])?pts[i+1]:null;
+  const span=(p,q)=>Math.sqrt(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z));
+  const h=span(a,b),left=prev?span(prev,a):0,right=next?span(b,next):0;
+  if(!h||(!left&&!right))return null;
+  const u={},v={};
+  for(const k of ['x','y','z']){
+    const d=b[k]-a[k];
+    u[k]=a[k]+(left?(h*h*(a[k]-prev[k])/left+left*d)/(h+left):d)/3;
+    v[k]=b[k]-(right?(h*h*(next[k]-b[k])/right+right*d)/(h+right):d)/3;
+  }
+  return {a,b,u,v};
+}
+function curveAt({a,b,u,v},t){
+  const s=1-t,p={};
+  for(const k of ['x','y','z'])p[k]=s*s*s*a[k]+3*s*s*t*u[k]+3*s*t*t*v[k]+t*t*t*b[k];
+  return p;
+}
+function traceMove(ctx,pts,i,b,W,H){
+  const c=previewCurve(pts,i);
+  ctx.moveTo(...project(pts[i-1],b,W,H));
+  if(c)ctx.bezierCurveTo(...project(c.u,b,W,H),...project(c.v,b,W,H),...project(c.b,b,W,H));
+  else ctx.lineTo(...project(pts[i],b,W,H));
+}
+function closestOnMove(pts,i,x,y,b,W,H){
+  const c=previewCurve(pts,i);
+  const at=t=>project(c?curveAt(c,t):pts[i-1+t],b,W,H);
+  let q=at(0),best=Infinity,fraction=0;
+  const steps=c?32:1;
+  for(let j=1;j<=steps;j++){
+    const r=at(j/steps),dx=r[0]-q[0],dy=r[1]-q[1],len=dx*dx+dy*dy;
+    if(len>1e-9){
+      const t=Math.max(0,Math.min(1,((x-q[0])*dx+(y-q[1])*dy)/len));
+      const d=(q[0]+t*dx-x)**2+(q[1]+t*dy-y)**2;
+      if(d<best){best=d;fraction=(j-1+t)/steps}
+    }
+    q=r;
+  }
+  return {d:best,t:fraction};
+}
+// Last instructions encountered in source order. Do not execute macros or infer machine state.
+function recordCommands(parsed){
+  const state={};
+  let index=0;
+  for(const {code,gs,line,move} of parsed.blocks){
+    if(/^\s*%/.test(code))continue;
+    const remember=(key,label)=>{state[key]=label+' (L'+line+')'};
+    const t=code.match(/T\s*(\d+)/i);
+    if(t)remember('tool','T'+t[1]);
+    const f=code.match(/G0*52\s*L\s*(\d+)/i);
+    if(gs.includes(52))remember('fixture',f?'G52 L'+f[1]:'G52');
+    if(gs.includes(48.1))remember('tcp','G48.1 TCP');
+    if(gs.includes(49))remember('tcp','G49');
+    const adj=code.match(/\[\s*ADJLEN\s*,\s*([^\]]+)\]/i);
+    if(adj)remember('length','ADJLEN '+adj[1].trim());
+    if(gs.includes(9))remember('tangent','G09 '+(code.match(/F\s*[\d.]+/i)?.[0]||''));
+    if(move)parsed.pts[++index].commands=Object.values(state).join(' · ');
+  }
+}
+function inspectionTarget(){
+  if(showA&&A.pts.length)return showE?E:A;
+  if(showB&&B.pts.length)return B;
+  return null;
+}
+function inspectMove(){
+  const program=inspectionTarget(),bar=$('moveInfo');
+  bar.hidden=!program;
+  if(!program)return;
+  const pts=program.pts,i=currentIndex(pts),p=pts[i];
+  const label=program===B?'B':program===E?'Edited A':'A';
+  const split=splineMark(pts,i)==='split';
+  const range=p.spline?'G05 L'+p.spline.start+' – '+(p.spline.end?'G06 L'+p.spline.end:'missing G06')+(p.spline.valid&&p.spline.end?' · estimated XYZ':' · linear fallback'):'';
+  const detail=split?'Split → G05 L'+pts[i+1].spline.start:splineMark(pts,i)==='start'?describeSpline(pts,i):'';
+  $('moveLabel').textContent=label+' · Point '+i+(i?p.line?' · Line '+p.line:' · Inserted':' · Start');
+  $('moveCodes').textContent=[range,detail,p.commands].filter(Boolean).join('  /  ')||'No tracked commands yet';
+  const button=$('jumpSplit');
+  const n=pts.findIndex((_,j)=>j>i&&splineMark(pts,j)==='split');
+  const target=n>0?n:pts.findIndex((_,j)=>j>0&&j<i&&splineMark(pts,j)==='split');
+  button.disabled=target<1;
+  button.textContent=target<1?'No other split':(n>0?'Next split':'First split')+' · '+target;
+  button.onclick=()=>{
+    stopPlaying();stopRepeat();
+    if(program===E&&editor?.selectSplit)return editor.selectSplit(target);
+    setProgress(target/(pts.length-1));
+  };
+}
+
 function makePoint(st,type,line,block,raw){const p={type,line,block,raw,unitLabel:st.unitLabel};for(const ax of AXES)p[ax.toLowerCase()]=st[ax];return p}
 const loadVersions={A:0,B:0};
 function clearProgram(key){
@@ -148,6 +403,7 @@ function clearProgram(key){
     $('useBAsPrimary').disabled=true;
   }
   const k=key.toLowerCase();
+  refreshPreview();
   $('f'+k).value='';
   $('n'+k).textContent='No file loaded';
   hideHover();
@@ -187,7 +443,7 @@ function loadFileObject(file,target,key){
     const codes=text.split(/\r?\n/).flatMap(line=>
       [...stripComments(line).matchAll(/G\s*(92|52|48\.1|0?[2356])(?![\d.])/gi)].map(m=>'G'+m[1])
     );
-    const program={name:file.name,...parsed,limitations:[...new Set(codes)]};
+    const program={name:file.name,...parsed,preview:previewSetup(parsed),limitations:[...new Set(codes)]};
     target.textContent=file.name;
     if(key==='A'){
       A=program;
@@ -201,6 +457,7 @@ function loadFileObject(file,target,key){
     stopPlaying();
     stopRepeat();
     hideHover();
+    refreshPreview();
     updateMeta();
     setProgress(0);
     fitView();
@@ -213,7 +470,7 @@ $('fa').addEventListener('change',()=>loadInput($('fa'),$('na'),'A'));$('fb').ad
 function setupDropZone(cardId,targetId,key){const card=$(cardId),target=$(targetId);let depth=0;card.addEventListener('dragenter',e=>{e.preventDefault();depth++;card.classList.add('dragover')});card.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy'});card.addEventListener('dragleave',e=>{e.preventDefault();depth=Math.max(0,depth-1);if(depth===0)card.classList.remove('dragover')});card.addEventListener('drop',e=>{e.preventDefault();depth=0;card.classList.remove('dragover');const file=e.dataTransfer.files?.[0];if(file)loadFileObject(file,target,key)})}
 setupDropZone('dropA','na','A');setupDropZone('dropB','nb','B');window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('drop',e=>{if(!e.target.closest?.('.card'))e.preventDefault()});
 function visibleSets(){const out=[];if(showA&&A.pts.length)out.push(A.pts);if(showB&&B.pts.length)out.push(B.pts);if(showA&&showE&&E.pts.length)out.push(E.pts);return out.length?out:[A.pts.length?A.pts:B.pts].filter(Boolean)}
-function bounds(includeCutter=true){const sets=visibleSets();if(!sets.length||!sets.some(s=>s.length))return null;let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity;for(const s of sets)for(const p of s){xmin=Math.min(xmin,p.x);xmax=Math.max(xmax,p.x);ymin=Math.min(ymin,p.y);ymax=Math.max(ymax,p.y);zmin=Math.min(zmin,p.z);zmax=Math.max(zmax,p.z);if(includeCutter&&$('showCutter').checked){const g=cutterGeometry(p,false),end={x:p.x+g.axis.x*g.length,y:p.y+g.axis.y*g.length,z:p.z+g.axis.z*g.length};xmin=Math.min(xmin,end.x-g.radius,p.x-g.radius);xmax=Math.max(xmax,end.x+g.radius,p.x+g.radius);ymin=Math.min(ymin,end.y-g.radius,p.y-g.radius);ymax=Math.max(ymax,end.y+g.radius,p.y+g.radius);zmin=Math.min(zmin,end.z-g.radius,p.z-g.radius);zmax=Math.max(zmax,end.z+g.radius,p.z+g.radius)}}if(!Number.isFinite(xmin))return null;return{xmin,xmax,ymin,ymax,zmin,zmax,cx:(xmin+xmax)/2,cy:(ymin+ymax)/2,cz:(zmin+zmax)/2}}
+function bounds(includeCutter=true){const sets=visibleSets();if(!sets.length||!sets.some(s=>s.length))return null;let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity;for(const s of sets)for(const p of s){xmin=Math.min(xmin,p.x);xmax=Math.max(xmax,p.x);ymin=Math.min(ymin,p.y);ymax=Math.max(ymax,p.y);zmin=Math.min(zmin,p.z);zmax=Math.max(zmax,p.z);if(includeCutter&&$('showCutter').checked){const g=cutterGeometry(p,s===B.pts?B:A,false);if(!g)continue;const end={x:p.x+g.axis.x*g.length,y:p.y+g.axis.y*g.length,z:p.z+g.axis.z*g.length};xmin=Math.min(xmin,end.x-g.radius,p.x-g.radius);xmax=Math.max(xmax,end.x+g.radius,p.x+g.radius);ymin=Math.min(ymin,end.y-g.radius,p.y-g.radius);ymax=Math.max(ymax,end.y+g.radius,p.y+g.radius);zmin=Math.min(zmin,end.z-g.radius,p.z-g.radius);zmax=Math.max(zmax,end.z+g.radius,p.z+g.radius)}}if(!Number.isFinite(xmin))return null;return{xmin,xmax,ymin,ymax,zmin,zmax,cx:(xmin+xmax)/2,cy:(ymin+ymax)/2,cz:(zmin+zmax)/2}}
 function dataSpan(b){return Math.max(1,b.xmax-b.xmin,b.ymax-b.ymin,b.zmax-b.zmin)}
 let orient=CncNav.orientation(yaw,tilt,roll);
 function updateOrientation(){
@@ -354,7 +611,7 @@ function draw2DAxes(b,W,H){
 function currentIndex(pts){return pts.length?Math.min(pts.length-1,Math.max(0,Math.floor((pts.length-1)*progress+1e-9))):0}
 let hitPoints=[],hoverPosition=null;
 function hideHover(){hoverPosition=null;$('pointTooltip').hidden=true}
-function updateHover(){const tip=$('pointTooltip');if(!hoverPosition||dragging){tip.hidden=true;return}const hits=[];for(const key of ['A','B','E']){let nearest=null,distance=100;for(const p of hitPoints){if(p.key!==key)continue;const d=(p.x-hoverPosition.x)**2+(p.y-hoverPosition.y)**2;if(d<=distance){nearest=p;distance=d}}if(nearest)hits.push(nearest)}tip.replaceChildren();for(const p of hits){const row=document.createElement('div');row.style.color=p.color;row.textContent=p.key+' · Point '+p.index+' · Line '+p.point.line+(p.point.block!==null?' · N'+p.point.block:'');tip.append(row)}tip.hidden=!hits.length;if(hits.length){tip.style.left=Math.max(4,Math.min(canvas.clientWidth-tip.offsetWidth-6,hoverPosition.x+16))+'px';tip.style.top=Math.max(4,Math.min(canvas.clientHeight-tip.offsetHeight-6,hoverPosition.y+16))+'px'}}
+function updateHover(){const tip=$('pointTooltip');if(!hoverPosition||dragging){tip.hidden=true;return}const hits=[];for(const key of ['A','B','E']){let nearest=null,distance=100;for(const p of hitPoints){if(p.key!==key)continue;const d=(p.x-hoverPosition.x)**2+(p.y-hoverPosition.y)**2;if(d<=distance){nearest=p;distance=d}}if(nearest)hits.push(nearest)}tip.replaceChildren();for(const p of hits){const row=document.createElement('div');row.style.color=p.color;row.textContent=p.key+' · Point '+p.index+(p.point.line?' · Line '+p.point.line:' · Inserted')+(p.point.block!==null?' · N'+p.point.block:'');const detail=$('splineMarks').checked&&describeSpline((p.key==='E'?E:p.key==='B'?B:A).pts,p.index);if(detail)row.textContent+=' · '+detail;tip.append(row)}tip.hidden=!hits.length;if(hits.length){tip.style.left=Math.max(4,Math.min(canvas.clientWidth-tip.offsetWidth-6,hoverPosition.x+16))+'px';tip.style.top=Math.max(4,Math.min(canvas.clientHeight-tip.offsetHeight-6,hoverPosition.y+16))+'px'}}
 function projectPaths(layers,b,W,H){
   const unit=pixelsPerUnit(b,W,H);
   let far=Infinity,near=-Infinity;
@@ -389,7 +646,7 @@ function taperedSegment(a,b){
   ctx.closePath();
 }
 
-function drawPath(pts,color,key,screen,pass){
+function drawPath(pts,color,key,screen,pass,frame,W,H){
   if(!pts.length)return;
   const progressIndex=currentIndex(pts);
   // Bound the complexity of each fill when thousands of round ends overlap.
@@ -414,7 +671,16 @@ function drawPath(pts,color,key,screen,pass){
       }
       if(bucket(i)!==alpha||pts[i].type==='rapid')continue;
       const a=screen[i-1],b=screen[i];
-      if(view==='3d')taperedSegment(a,b);
+      const curve=previewCurve(pts,i);
+      if(curve){
+        const u=project(curve.u,frame,W,H),v=project(curve.v,frame,W,H);
+        if(view==='3d'){
+          ctx.fill();ctx.beginPath();
+          ctx.lineWidth=lineWidth*(a.weight+b.weight)/2;
+        }
+        ctx.moveTo(a.x,a.y);ctx.bezierCurveTo(...u,...v,b.x,b.y);
+        if(view==='3d'){ctx.stroke();ctx.beginPath()}
+      }else if(view==='3d')taperedSegment(a,b);
       else{ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)}
     }
     if(view==='3d')ctx.fill();
@@ -448,7 +714,7 @@ function drawPath(pts,color,key,screen,pass){
     }
   }
   for(let i=0;i<pts.length;i++){
-    if(i!==progressIndex&&(!showPoints||i===0||(pts[i].type==='rapid'&&!showRapid)))continue;
+    if(i!==progressIndex&&!($('splineMarks').checked&&i&&splineMark(pts,i))&&(!showPoints||i===0||(pts[i].type==='rapid'&&!showRapid)))continue;
     hitPoints.push({x:screen[i].x,y:screen[i].y,index:i,key,color,point:pts[i]});
   }
   ctx.restore();
@@ -458,7 +724,8 @@ function drawDirection(pass,b,W,H){
   const pts=showE?E.pts:A.pts;
   const i=showE?index:pts.findIndex(p=>p.line===E.pts[index].line);
   if(i<1||(pts[i].type==='rapid'&&!showRapid))return;
-  const a=project(pts[i-1],b,W,H),z=project(pts[i],b,W,H);
+  const c=previewCurve(pts,i);
+  const a=project(c?curveAt(c,.45):pts[i-1],b,W,H),z=project(c?curveAt(c,.55):pts[i],b,W,H);
   const dx=z[0]-a[0],dy=z[1]-a[1],length=Math.hypot(dx,dy);if(length<1)return;
   ctx.save();ctx.translate((a[0]+z[0])/2,(a[1]+z[1])/2);ctx.rotate(Math.atan2(dy,dx));
   ctx.fillStyle='#581c87';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();
@@ -471,15 +738,19 @@ function drawMarker(pts,color,key,b,W,H){if(!pts.length)return;const index=curre
 // CAM post axis declarations are not directly display-space tool vectors.
 // Tool-managed B=0 points down; XYZ is the displayed tip, not a machine simulation.
 // Cylinder dimensions are converted to the active point's G20/G21 or Thermwood G70/G71 units.
-function cutterGeometry(point,rings=true){const b=point.b*Math.PI/180,c=point.c*Math.PI/180,cb=Math.cos(b),sb=Math.sin(b),cc=Math.cos(c),sc=Math.sin(c),axis={x:sb*cc,y:sb*sc,z:cb},u={x:cb*cc,y:cb*sc,z:-sb},v={x:-sc,y:cc,z:0},factor=(point.unitLabel==='mm'||(point.unitLabel==='program units'&&$('cutterUnits').value==='mm'))?25.4:1,radius=.125*factor,length=2.5*factor;
+function cutterGeometry(point,program,rings=true){
+  const source=point.type==='start'?program.pts[1]:point;
+  const tool=program.preview?.tools.get(source?.displayTool?Number(source.displayTool):null);
+  if(!tool?.d||!tool.l)return null;
+  const b=point.b*Math.PI/180,c=point.c*Math.PI/180,cb=Math.cos(b),sb=Math.sin(b),cc=Math.cos(c),sc=Math.sin(c),axis={x:sb*cc,y:sb*sc,z:cb},u={x:cb*cc,y:cb*sc,z:-sb},v={x:-sc,y:cc,z:0},factor=(source.unitLabel==='mm'||(source.unitLabel==='program units'&&$('cutterUnits').value==='mm'))?25.4:1,radius=tool.d*factor/2,length=tool.l*factor;
 const ring=t=>Array.from({length:24},(_,i)=>{const a=i*Math.PI/12;return{x:point.x+axis.x*t+radius*(u.x*Math.cos(a)+v.x*Math.sin(a)),y:point.y+axis.y*t+radius*(u.y*Math.cos(a)+v.y*Math.sin(a)),z:point.z+axis.z*t+radius*(u.z*Math.cos(a)+v.z*Math.sin(a))}});return{tip:rings?ring(0):[],top:rings?ring(length):[],axis,length,radius}}
-function drawCutter(pts,key,b,W,H){if(!$('showCutter').checked||!pts.length)return;const p=pts[currentIndex(pts)],g=cutterGeometry(p),faces=[];
+function drawCutter(pts,key,b,W,H){if(!$('showCutter').checked||!pts.length)return;const p=pts[currentIndex(pts)],g=cutterGeometry(p,key==='B'?B:A),faces=[];if(!g)return;
 for(let i=0;i<24;i++)faces.push([g.tip[i],g.tip[(i+1)%24],g.top[(i+1)%24],g.top[i]]);faces.push(g.tip,g.top);
 const depth=face=>face.reduce((sum,p)=>sum+(rot3(p,b).z),0)/face.length;faces.sort((a,b)=>depth(a)-depth(b));ctx.save();ctx.lineWidth=.6;
 for(const face of faces){const q=face.map(p=>project(p,b,W,H));ctx.beginPath();ctx.moveTo(...q[0]);for(const xy of q.slice(1))ctx.lineTo(...xy);ctx.closePath();const nx=face[0].x-p.x,ny=face[0].y-p.y,nz=face[0].z-p.z;const shade=face.length===24?78:Math.round(62+16*(nx*.4+ny*.2+nz*.8)/g.radius);ctx.fillStyle=key==='A'?'hsl(30 18% '+shade+'% / .88)':'hsl('+(key==='E'?275:218)+' 65% '+shade+'% / .88)';ctx.fill();ctx.strokeStyle=key==='A'?'#3339':key==='E'?'#9333ea99':'#1d4ed899';ctx.stroke()}ctx.restore()}
 $('showCutter').addEventListener('change',draw);$('cutterUnits').addEventListener('change',draw);
 
-function draw(){editor?.syncZoom();editor?.syncOrbit();const W=canvas.clientWidth,H=canvas.clientHeight;ctx.clearRect(0,0,W,H);hitPoints=[];coveringFloor=null;const b=editor?.frozenBounds()||cameraFrame||bounds();if(!b){hideHover();ctx.fillStyle='#94a3b8';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('Load Program A and/or Program B to begin',W/2,H/2);return}ctx.textAlign='left';
+function draw(){inspectMove();editor?.syncZoom();editor?.syncOrbit();const W=canvas.clientWidth,H=canvas.clientHeight;ctx.clearRect(0,0,W,H);hitPoints=[];coveringFloor=null;const b=editor?.frozenBounds()||cameraFrame||bounds();if(!b){hideHover();ctx.fillStyle='#94a3b8';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('Load Program A and/or Program B to begin',W/2,H/2);return}ctx.textAlign='left';
   const floor=view==='3d' && $('showFloor')?.checked;
   const side=floor?floorSide():null;
   const under=floor && orient({x:0,y:0,z:1}).z < -1e-10;
@@ -488,11 +759,12 @@ function draw(){editor?.syncZoom();editor?.syncOrbit();const W=canvas.clientWidt
   const pass=showA && editor?.passSelection();
   const layers=[[A,'#111111','A',showA],[B,'#2563eb','B',showB],[E,'#9333ea','E',showA&&showE]].filter(l=>l[3]);
   const paths=projectPaths(layers,b,W,H);
-  layers.forEach(([program,color,key],i)=>drawPath(program.pts,color,key,paths[i],pass));
+  layers.forEach(([program,color,key],i)=>drawPath(program.pts,color,key,paths[i],pass,b,W,H));
   for(const [program,color,key] of layers){
     if(pass && key!==(showE?'E':'A'))continue;
     drawCutter(program.pts,key,b,W,H);drawMarker(program.pts,color,key,b,W,H);
   }
+  layers.forEach(([program,,key],i)=>drawSplineMarks(program.pts,paths[i],key,pass));
   editor?.overlay(ctx,b,W,H);if(pass)drawDirection(pass,b,W,H);
   if(under){
     drawFloor(b,W,H,true);
@@ -501,7 +773,7 @@ function draw(){editor?.syncZoom();editor?.syncOrbit();const W=canvas.clientWidt
   if(floor)drawFloorLabel(side,W);updateHover()}
 function axisListFor(program){const list=[...DEFAULT_AXES];for(const ax of AXES)if(program.axesUsed.has(ax)&&!list.includes(ax))list.push(ax);return list}
 function fmtAxis(v){return Number.isFinite(v)?v.toFixed(4):'—'}
-function renderProgramReadout(program,prefix){const lineEl=$(prefix+'Line'),axesEl=$(prefix+'Axes'),sourceEl=$(prefix+'Source');if(!program.pts.length){lineEl.textContent='Line —';axesEl.innerHTML=DEFAULT_AXES.map(ax=>`<div class="axisItem"><div class="axisLabel">${ax}</div><div class="axisValue">—</div></div>`).join('');sourceEl.textContent='No program loaded';return}const idx=currentIndex(program.pts),p=program.pts[idx],block=p.block!==null?` · N${p.block}`:'';lineEl.textContent=`Line ${p.line}${block} · Point ${idx}/${Math.max(0,program.pts.length-1)}`;axesEl.innerHTML=axisListFor(program).map(ax=>`<div class="axisItem"><div class="axisLabel">${ax}</div><div class="axisValue">${fmtAxis(p[ax.toLowerCase()])}</div></div>`).join('');sourceEl.textContent=(prefix==='e'&&editor?.hasChanges()?'Original source: ':'')+(p.raw||'(start position)')}
+function renderProgramReadout(program,prefix){const lineEl=$(prefix+'Line'),axesEl=$(prefix+'Axes'),sourceEl=$(prefix+'Source');if(!program.pts.length){lineEl.textContent='Line —';axesEl.innerHTML=DEFAULT_AXES.map(ax=>`<div class="axisItem"><div class="axisLabel">${ax}</div><div class="axisValue">—</div></div>`).join('');sourceEl.textContent='No program loaded';return}const idx=currentIndex(program.pts),p=program.pts[idx],block=p.block!==null?` · N${p.block}`:'';lineEl.textContent=`Line ${p.line}${block} · Point ${idx}/${Math.max(0,program.pts.length-1)}`;axesEl.innerHTML=axisListFor(program).map(ax=>`<div class="axisItem"><div class="axisLabel">${ax}</div><div class="axisValue">${fmtAxis(p[ax.toLowerCase()])}</div></div>`).join('');sourceEl.textContent=(prefix==='e'&&editor?.hasChanges()?'Original source: ':'')+(p.raw||'(start position)');const detail=$('splineMarks').checked&&describeSpline(program.pts,idx);if(detail)sourceEl.textContent+=' · '+detail}
 function updatePositionReadouts(){renderProgramReadout(A,'a');renderProgramReadout(B,'b');renderProgramReadout(E,'e')}
 function setProgress(v){progress=Math.max(0,Math.min(1,v));$('progress').value=progress;updateStepControls();$('positionReadout').textContent=`${Math.round(progress*100)}%`;draw();updatePositionReadouts()}
 document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>setView(btn.dataset.view)));
@@ -583,6 +855,7 @@ function installPrimary(program,lockedIn){
   A=program;
   E=clonePrimary();
   primaryReplaced=lockedIn;
+  refreshPreview();
   $('fa').value='';
   $('na').textContent=A.name;
   showA=showE=true;
@@ -593,7 +866,7 @@ function installPrimary(program,lockedIn){
   setProgress(0);
 }
 function clonePrimary(){return {...A,pts:A.pts.map(p=>({...p})),axesUsed:new Set(A.axesUsed)}}
-editor=createCncEditor({behindFloor,orient:p=>orient(p),startOrbit,rotateView,spinView,home,resize,zoom:()=>scale,setZoom:n=>{scale=Math.max(.12,Math.min(1000,n));draw()},fit:fitView,setView,hits:()=>hitPoints,anchor:anchorCamera,center:p=>{pivot(p,true);draw()},clearAnchor:()=>{cameraFrame=null},getA:()=>A,getB:()=>E,setPoints:pts=>{E={...E,pts}},currentB:()=>currentIndex(E.pts),goB:i=>{stopPlaying();stopRepeat();setProgress(i/(E.pts.length-1))},draw,readouts:updatePositionReadouts,project,showB:()=>showA&&showE,showRapid:()=>showRapid,copyA:()=>{E=clonePrimary();showE=true;$('showE').checked=true;editor?.reset();updateMeta();setProgress(0)},replacePrimary:replacePrimaryWithEdited,exportEdited:()=>CncIO.exportProgram(A.sourceText,A.pts,E.pts),nudgeUnit:p=>p.unitLabel==='mm'||(p.unitLabel==='program units'&&$('cutterUnits').value==='mm')?25.4:1});
+editor=createCncEditor({previewCurve,curveAt,closestOnMove,traceMove,behindFloor,orient:p=>orient(p),startOrbit,rotateView,spinView,home,resize,zoom:()=>scale,setZoom:n=>{scale=Math.max(.12,Math.min(1000,n));draw()},fit:fitView,setView,hits:()=>hitPoints,anchor:anchorCamera,center:p=>{pivot(p,true);draw()},clearAnchor:()=>{cameraFrame=null},getA:()=>A,getB:()=>E,setPoints:pts=>{E={...E,pts}},currentB:()=>currentIndex(E.pts),goB:i=>{stopPlaying();stopRepeat();setProgress(i/(E.pts.length-1))},draw,readouts:updatePositionReadouts,project,showB:()=>showA&&showE,showRapid:()=>showRapid,copyA:()=>{E=clonePrimary();showE=true;$('showE').checked=true;editor?.reset();updateMeta();setProgress(0)},replacePrimary:replacePrimaryWithEdited,exportEdited:()=>CncIO.exportProgram(A.sourceText,A.pts,E.pts),nudgeUnit:p=>p.unitLabel==='mm'||(p.unitLabel==='program units'&&$('cutterUnits').value==='mm')?25.4:1});
 $('floorSideButton').onclick=switchFloorSide;
 $('oppositeSide').onclick=()=>{yaw+=Math.PI;updateOrientation();draw()};
 $('showFloor').addEventListener('change',draw);
