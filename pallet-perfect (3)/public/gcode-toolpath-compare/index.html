@@ -61,6 +61,9 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
 .viewerWrap{position:relative}#pointTooltip{position:absolute;pointer-events:none;background:rgba(255,255,255,.96);border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;box-shadow:0 3px 12px #0002;font:600 12px system-ui;z-index:2;max-width:95%}.miniControls button{touch-action:none;user-select:none}.miniControls button:disabled{opacity:.4;cursor:default}
 </style>
 <link rel="stylesheet" href="editor.css">
+<link rel="stylesheet" href="scan.css">
+<script src="scan.js"></script>
+<script src="scan-view.js"></script>
 <script src="gcode-io.js"></script>
 <script src="navigation.js"></script>
 <script src="edit-core.js"></script>
@@ -108,6 +111,14 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
       <details class="toolPanel" id="toolsB" hidden></details>
     </div>
   </div>
+  <details id="lcOpen">
+    <summary>Align scan · Land Cruiser left E7</summary>
+    <p>Choose the private LandCruiser-E7-Alignment.html file. The scan and standard E7 perimeter stay on this device. The alignment panel runs independently of A and B.</p>
+    <input id="lcFile" type="file" accept=".html" aria-label="Land Cruiser E7 alignment file">
+    <span id="lcStatus" role="status"></span>
+    <div id="lcPanel"></div>
+    <div id="lcActions" hidden><button id="lcLoad">Load bundled E7 into empty A</button><label><input type="checkbox" id="lcOverlay"> Show scan in the main editor</label><span id="lcNotice"></span></div>
+  </details>
   <div class="toolbar">
     <button data-view="3d" class="active">3D</button><button data-view="xy">Top XY</button><button data-view="xz">Side XZ</button><button data-view="yz">End YZ</button><span class="sep"></span>
     <label class="toggle"><input id="showE" type="checkbox" checked><span class="legendDot" style="background:#9333ea"></span> Edited A</label><label class="toggle"><input id="showPoints" type="checkbox" checked> Point dots</label><label class="toggle"><input id="showRapid" type="checkbox"> Rapid moves</label>
@@ -147,6 +158,59 @@ h1{font-size:24px;margin:0 0 5px}.subtitle{color:var(--muted);font-size:13px;mar
 const $=id=>document.getElementById(id),canvas=$('viewer'),ctx=canvas.getContext('2d');
 const AXES=['X','Y','Z','B','C','A','U','V','W'],DEFAULT_AXES=['X','Y','Z','B','C'];
 let editor=null,cameraFrame=null,primaryReplaced=false;
+// Private E7 package: read only a verified JSON payload, never execute imported HTML.
+let lcViewer=null,lcPackage=null,lcSurface=null,lcCache='',lcGeneration=0;
+function matchScan(){
+ if(!lcPackage)return;
+ const ok=A.sourceText===lcPackage.source&&$('cutterUnits').value==='in';
+ $('lcLoad').disabled=!!A.name;
+ $('lcOverlay').disabled=!ok;
+ if(!ok)$('lcOverlay').checked=false;
+ $('lcNotice').textContent=ok?' · Scan follows the saved E7 reference. Draft edits do not move it.':' · Main overlay needs the matching original E7 in A and unspecified units set to inches.';
+}
+$('lcFile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';
+ const gen=++lcGeneration;
+ $('lcStatus').textContent='Checking local scan…';
+ try{
+  if(f.size>8000000)throw Error();
+  const raw=(await f.text()).split('<script id="lc-data" type="application/json">')[1]?.split('<\/script>')[0];
+  if(!raw)throw Error();
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+  if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!=='a53265a201eb645d6c6b61b2c07b9e98a823acc61bac85bf3bb7f6a69e43c98f')throw Error();
+  if(gen!==lcGeneration)return;
+  const data=JSON.parse(raw),container=document.createElement('div');
+  const mounted=ScanFit.mount(container,data,{parse:parseGcode,curve:previewCurve,at:curveAt,changed:()=>{lcCache='';draw()}});
+  lcViewer?.dispose();lcViewer=mounted;lcPackage=data;lcCache='';
+  $('lcPanel').replaceChildren(container);$('lcActions').hidden=false;
+  $('lcStatus').textContent='E7 scan ready · Local only';matchScan();draw();
+ }catch{
+  if(gen===lcGeneration)$('lcStatus').textContent='Could not verify this package. Select the original LandCruiser-E7-Alignment.html file.';
+ }
+};
+$('lcLoad').onclick=()=>{
+ if(A.name||!lcPackage)return;
+ loadFileObject(new File([lcPackage.source],lcPackage.filename,{type:'text/plain'}),$('na'),'A');
+};
+$('lcOverlay').onchange=draw;
+$('cutterUnits').addEventListener('change',()=>{matchScan();draw()});
+function drawScanLayer(b,W,H){
+ if(!lcViewer||!$('lcOverlay').checked||!showA||A.sourceText!==lcPackage.source||$('cutterUnits').value!=='in'||W<1||H<1)return;
+ const {T,geo,fit,result}=lcViewer.state,S=ScanFit;
+ const basis=S.transpose([[1,0,0],[0,1,0],[0,0,1]].map(([x,y,z])=>{const p=orient({x,y,z});return [p.x,-p.y,p.z]}));
+ const scale=pixelsPerUnit(b,W,H)/25.4;
+ const center=S.sub([b.cx*25.4,b.cy*25.4,b.cz*25.4],S.mat(S.transpose(basis),[panX/scale,panY/scale,0]));
+ const frame={center,basis,scale},key=JSON.stringify([W,H,frame,T]);
+ if(key!==lcCache){
+  lcSurface??=document.createElement('canvas');
+  const ratio=Math.min(1,Math.sqrt(1050000/(W*H)));
+  lcSurface.width=Math.round(W*ratio);lcSurface.height=Math.round(H*ratio);
+  ScanFit.shade(lcSurface.getContext('2d'),geo,T,{...frame,scale:scale*ratio},lcSurface.width,lcSurface.height);lcCache=key;
+ }
+ ctx.save();ctx.globalAlpha=.53;ctx.drawImage(lcSurface,0,0,W,H);ctx.restore();
+ ScanFit.lines(ctx,{T,fit,result},frame,W,H,{path:false,size:.85});
+}
+
 const HOME_YAW=Math.PI-.72;
 let underside=false;
 let A=emptyProgram(),B=emptyProgram(),E=emptyProgram(),showE=true,view='3d',progress=0,showA=true,showB=true,showRapid=false,showPoints=true,lineWidth=2,scale=1,panX=0,panY=0,tilt=0.92,yaw=HOME_YAW,roll=0,dragging=false,lastX=0,lastY=0,playing=false,playRAF=0,lastPlay=0;
@@ -239,6 +303,7 @@ function renderTools(program,key){
   }
 }
 function refreshPreview(){
+  matchScan();
   renderTools(A,'A');renderTools(B,'B');
   $('markLegend').hidden=![A,B].some(p=>p.preview?.flags.includes('G05/G06'));
   $('unmodeled').textContent=[[A,'A'],[B,'B']].filter(([p])=>p.preview?.flags.length)
@@ -755,6 +820,7 @@ function draw(){inspectMove();editor?.syncZoom();editor?.syncOrbit();const W=can
   const side=floor?floorSide():null;
   const under=floor && orient({x:0,y:0,z:1}).z < -1e-10;
   if(floor&&!under)drawFloor(b,W,H,false);
+  drawScanLayer(b,W,H);
   if(view==='3d')drawAxes(b,W,H);else draw2DAxes(b,W,H);
   const pass=showA && editor?.passSelection();
   const layers=[[A,'#111111','A',showA],[B,'#2563eb','B',showB],[E,'#9333ea','E',showA&&showE]].filter(l=>l[3]);
